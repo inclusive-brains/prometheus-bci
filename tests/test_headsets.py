@@ -69,7 +69,7 @@ class TestLSLGraph:
 
     def test_receives_any_stream_by_type_by_default(self):
         eeg = _nodes(EEG_GRAPHS / "lsl.yaml")["eeg"]
-        assert (eeg["module"], eeg["class"]) == ("timeflux.nodes.lsl", "Receive")
+        assert (eeg["module"], eeg["class"]) == ("nodes.eeg.lsl_source", "Receive")
         assert eeg["params"] == {"prop": "type", "value": "EEG"}
 
 
@@ -108,3 +108,8 @@ class TestSettingsValues:
     def test_text_cannot_break_out_of_its_yaml_string(self, char):
         errors = validate_values(self._values(LSL_VALUE=f'EEG{char}\nprop: name'.replace("\n", "")))
         assert any("LSL_VALUE" in e for e in errors)
+
+    def test_no_graph_uses_timeflux_lsl(self):
+        # timeflux.nodes.lsl cannot be imported with pylsl >= 1.17
+        for path in (ROOT / "graphs").rglob("*.yaml"):
+            assert "timeflux.nodes.lsl" not in path.read_text(), path

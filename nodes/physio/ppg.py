@@ -118,7 +118,8 @@ def rr_intervals_ms(peak_times, min_rr=300, max_rr=2000):
     Intervals outside [min_rr, max_rr] (a missed or an extra peak) are dropped.
     """
     times = pd.DatetimeIndex(peak_times).sort_values().unique()
-    rr = np.diff(times.asi8) / 1e6
+    # not asi8: its unit is nanoseconds with pandas 2 and may be coarser with pandas 3
+    rr = np.asarray((times[1:] - times[:-1]) / pd.Timedelta(milliseconds=1), dtype=float)
     return rr[(rr >= min_rr) & (rr <= max_rr)]
 
 

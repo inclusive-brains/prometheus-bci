@@ -6,7 +6,7 @@ graphs:
   - id: EEG
     nodes:
     - id: eeg
-      module: timeflux.nodes.lsl
+      module: nodes.eeg.lsl_source
       class: Receive
       params:
         # Stream picked by its type (default EEG) or its name, from .env. Channel
