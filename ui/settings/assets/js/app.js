@@ -15,11 +15,23 @@ const SCHEMA = [
         icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>`,
         fields: [
             { key: 'PPG_DEVICE', label: 'PPG Device', type: 'select', default: 'fake',
-              description: 'Photoplethysmography sensor', options: ['fake', 'emotibit'] },
+              description: 'Photoplethysmography sensor', options: ['fake', 'emotibit', 'polar_h10'] },
             { key: 'ECG', label: 'ECG Serial Port', type: 'text', default: '',
               description: 'BITalino serial port (leave empty to disable)', placeholder: '/dev/tty.BITalino-XX-XX' },
             { key: 'CAMERA_ENABLE', label: 'Camera', type: 'bool', default: 'false',
               description: 'Enable facial expression detection via camera' },
+            { key: 'POLAR_ADDRESS', label: 'Polar H10 Address', type: 'text', default: '',
+              description: 'Bluetooth address of the Polar H10 (leave empty to use the first one found)', placeholder: 'A0:9E:1A:XX:XX:XX' },
+            { key: 'LSL_PROP', label: 'LSL Stream By', type: 'select', default: 'type',
+              description: 'With the LSL headset: find the EEG stream by its type, name or source id', options: ['type', 'name', 'source_id'] },
+            { key: 'LSL_VALUE', label: 'LSL Stream', type: 'text', default: 'EEG',
+              description: "With the LSL headset: the stream's type, name or source id" },
+            { key: 'BRAINFLOW_SERIAL_PORT', label: 'BrainFlow Serial Port', type: 'text', default: '',
+              description: 'BrainFlow headsets on a serial dongle (Ganglion, Cyton, PiEEG)', placeholder: '/dev/ttyUSB0' },
+            { key: 'BRAINFLOW_MAC_ADDRESS', label: 'BrainFlow MAC Address', type: 'text', default: '',
+              description: 'BrainFlow Bluetooth headsets, when not found automatically' },
+            { key: 'BRAINFLOW_IP_ADDRESS', label: 'BrainFlow IP Address', type: 'text', default: '',
+              description: 'BrainFlow Wi-Fi headsets (Galea, Cyton or Ganglion Wi-Fi)' },
         ],
     },
     {
@@ -125,6 +137,27 @@ const HEADSETS = [
     { id: 'brainflow_crown', name: 'Crown', brand: 'Neurosity',
       description: '8-channel EEG for focus tracking and productivity',
       channels: '8 ch', rate: '256 Hz', color: '#e879f9', tag: 'Wellness', status: 'to_test' },
+    { id: 'brainflow_muse_s_athena', name: 'Muse S Athena', brand: 'Muse',
+      description: "4-channel EEG headband, the Muse S generation with fNIRS (EEG only here)",
+      channels: '4 ch', rate: '256 Hz', color: '#14b8a6', tag: 'Wellness', status: 'to_test' },
+    { id: 'brainflow_notion1', name: 'Notion 1', brand: 'Neurosity',
+      description: "8-channel EEG headset, first generation",
+      channels: '8 ch', rate: '250 Hz', color: '#d946ef', tag: 'Wellness', status: 'to_test' },
+    { id: 'brainflow_notion2', name: 'Notion 2', brand: 'Neurosity',
+      description: "8-channel EEG headset, second generation",
+      channels: '8 ch', rate: '250 Hz', color: '#c026d3', tag: 'Wellness', status: 'to_test' },
+    { id: 'brainflow_brainbit', name: 'BrainBit', brand: 'BrainBit',
+      description: "4-channel dry-electrode headband (T3, T4, O1, O2)",
+      channels: '4 ch', rate: '250 Hz', color: '#0ea5e9', tag: 'Wellness', status: 'to_test' },
+    { id: 'brainflow_galea', name: 'Galea', brand: 'OpenBCI',
+      description: "Headset with 10 EEG channels and EMG, EOG, PPG sensors",
+      channels: '10 ch', rate: '250 Hz', color: '#2563eb', tag: 'Research', status: 'to_test' },
+    { id: 'brainflow_pieeg', name: 'PiEEG', brand: 'PiEEG',
+      description: "8-channel EEG shield for Raspberry Pi",
+      channels: '8 ch', rate: '250 Hz', color: '#ef4444', tag: 'Research', status: 'to_test' },
+    { id: 'lsl', name: 'Any LSL stream', brand: 'Lab Streaming Layer',
+      description: "Brain Products, g.tec, ANT Neuro, Mentalab, Neuroelectrics... any amplifier streaming EEG on LSL",
+      channels: 'Any', rate: 'Any', color: '#94a3b8', tag: 'Research', status: 'to_test' },
 ];
 
 const HEADSET_SVGS = {
@@ -141,6 +174,13 @@ const HEADSET_SVGS = {
     brainflow_unicorn: '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><path d="M12 2V0"/><circle cx="8" cy="10" r="1"/><circle cx="10" cy="8" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="14" cy="8" r="1"/><circle cx="16" cy="10" r="1"/></svg>',
     brainflow_crown: '<svg viewBox="0 0 24 24"><path d="M3 18L5 8l4 4 3-6 3 6 4-4 2 10z"/><circle cx="8" cy="14" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="16" cy="14" r="1"/></svg>',
 };
+HEADSET_SVGS.brainflow_muse_s_athena = HEADSET_SVGS.brainflow_muse_s;
+HEADSET_SVGS.brainflow_notion1 = HEADSET_SVGS.brainflow_crown;
+HEADSET_SVGS.brainflow_notion2 = HEADSET_SVGS.brainflow_crown;
+HEADSET_SVGS.brainflow_brainbit = HEADSET_SVGS.brainflow_muse2;
+HEADSET_SVGS.brainflow_galea = HEADSET_SVGS.brainflow_unicorn;
+HEADSET_SVGS.brainflow_pieeg = HEADSET_SVGS.brainflow_ganglion;
+HEADSET_SVGS.lsl = HEADSET_SVGS.brainflow_synthetic;
 
 // ── State ────────────────────────────────────────────────────────
 let currentEnv = {};

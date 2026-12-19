@@ -26,9 +26,9 @@ The current tests cover individual units. An integration test that runs a small 
 
 ## Devices
 
-### Graphs for Unicorn and Crown
+### Try the experimental headsets
 
-The setup UI lists g.tec Unicorn and Neurosity Crown, but `graphs/sources/eeg/` has no graph for them yet, so the setup UI refuses to save them. Add `brainflow_unicorn.yaml` and `brainflow_crown.yaml`, then remove them from `test_headset_ids_name_their_graph`.
+The BrainFlow headsets, the LSL source and the Polar H10 were added from their specifications (BrainFlow's board descriptions, the Bluetooth Heart Rate Service) and have not been run on hardware yet. Run each one, then move it out of `status: "to_test"` in both settings pages.
 
 ## UI
 

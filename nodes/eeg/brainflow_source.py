@@ -1,37 +1,48 @@
 """Timeflux node for acquiring EEG data via BrainFlow.
 
 Wraps BrainFlow's BoardShim to provide a Timeflux-compatible data source
-that supports 15+ consumer EEG devices (Muse 2/S, OpenBCI Ganglion,
-BrainBit, Unicorn, Crown, FreeEEG32, and more).
+for the EEG boards in BOARD_MAP (Muse 2/S/S Athena, OpenBCI Ganglion/Cyton/
+Galea, BrainBit, g.tec Unicorn, Neurosity Notion/Crown, PiEEG, FreeEEG32...).
+
+Adding a board: its name in BOARD_MAP, its 10-20 channel names in
+CHANNEL_NAMES (from BrainFlow's board description when it has them, see
+BoardShim.get_board_descr), a graph graphs/sources/eeg/brainflow_<name>.yaml
+and an entry in the setup UI's HEADSETS. A board without known electrode
+positions is better read through LSL (graphs/sources/eeg/lsl.yaml), whose
+stream carries its channel labels.
 """
 
-import numpy as np
 import pandas as pd
 from timeflux.core.node import Node
-from timeflux.helpers.clock import now
 
 from brainflow.board_shim import BoardShim, BrainFlowInputParams, BoardIds
-from brainflow.data_filter import DataFilter
 
-# Mapping from human-readable device names to BrainFlow board IDs
-BOARD_MAP = {
-    "synthetic": BoardIds.SYNTHETIC_BOARD,
-    "muse2": BoardIds.MUSE_2_BOARD,
-    "muse_s": BoardIds.MUSE_S_BOARD,
-    "muse_2016": BoardIds.MUSE_2016_BOARD,
-    "ganglion": BoardIds.GANGLION_BOARD,
-    "ganglion_wifi": BoardIds.GANGLION_WIFI_BOARD,
-    "cyton": BoardIds.CYTON_BOARD,
-    "cyton_wifi": BoardIds.CYTON_WIFI_BOARD,
-    "cyton_daisy": BoardIds.CYTON_DAISY_BOARD,
-    "cyton_daisy_wifi": BoardIds.CYTON_DAISY_WIFI_BOARD,
-    "brainbit": BoardIds.BRAINBIT_BOARD,
-    "unicorn": BoardIds.UNICORN_BOARD,
-    "notion1": BoardIds.NOTION_1_BOARD,
-    "notion2": BoardIds.NOTION_2_BOARD,
-    "crown": BoardIds.CROWN_BOARD,
-    "freeeeg32": BoardIds.FREEEEG32_BOARD,
+# Human-readable device names and their BrainFlow board ids (BoardIds names).
+_BOARDS = {
+    "synthetic": "SYNTHETIC_BOARD",
+    "muse2": "MUSE_2_BOARD",
+    "muse_s": "MUSE_S_BOARD",
+    "muse_s_athena": "MUSE_S_ATHENA_BOARD",
+    "muse_2016": "MUSE_2016_BOARD",
+    "ganglion": "GANGLION_BOARD",
+    "ganglion_wifi": "GANGLION_WIFI_BOARD",
+    "cyton": "CYTON_BOARD",
+    "cyton_wifi": "CYTON_WIFI_BOARD",
+    "cyton_daisy": "CYTON_DAISY_BOARD",
+    "cyton_daisy_wifi": "CYTON_DAISY_WIFI_BOARD",
+    "galea": "GALEA_BOARD",
+    "brainbit": "BRAINBIT_BOARD",
+    "unicorn": "UNICORN_BOARD",
+    "notion1": "NOTION_1_BOARD",
+    "notion2": "NOTION_2_BOARD",
+    "crown": "CROWN_BOARD",
+    "pieeg": "PIEEG_BOARD",
+    "freeeeg32": "FREEEEG32_BOARD",
 }
+
+# Boards the installed BrainFlow knows: a newer board (Muse S Athena needs a
+# recent BrainFlow) is left out of an older install instead of failing the import.
+BOARD_MAP = {name: getattr(BoardIds, board) for name, board in _BOARDS.items() if hasattr(BoardIds, board)}
 
 # Standard 10-20 channel names per device (BrainFlow doesn't always provide these)
 CHANNEL_NAMES = {
@@ -50,9 +61,13 @@ CHANNEL_NAMES = {
                           "F7", "F8", "F3", "Fz", "F4", "Cz", "Pz", "Oz"],
     "brainbit": ["T3", "T4", "O1", "O2"],
     "unicorn": ["Fz", "C3", "Cz", "C4", "Pz", "PO7", "Oz", "PO8"],
-    "notion1": ["CP3", "C3", "F5", "PO3", "PO4", "F6", "C4", "CP4"],
-    "notion2": ["CP3", "C3", "F5", "PO3", "PO4", "F6", "C4", "CP4"],
+    "notion1": ["CP6", "F6", "C4", "CP4", "CP3", "F5", "C3", "CP5"],
+    "notion2": ["CP5", "F5", "C3", "CP3", "CP6", "F6", "C4", "CP4"],
     "crown": ["CP3", "C3", "F5", "PO3", "PO4", "F6", "C4", "CP4"],
+    "muse_s_athena": ["TP9", "AF7", "AF8", "TP10"],
+    "galea": ["F1", "F2", "C3", "C4", "P3", "P4", "O1", "O2", "Cz", "Pz",
+              "X1", "X2", "X3", "X4", "X5", "X6"],
+    "pieeg": ["Fp1", "Fp2", "C3", "C4", "P7", "P8", "O1", "O2"],
     "freeeeg32": [f"Ch{i}" for i in range(1, 33)],
 }
 
@@ -85,6 +100,11 @@ class BrainFlowSource(Node):
         # Resolve board ID
         if device in BOARD_MAP:
             self._board_id = BOARD_MAP[device]
+        elif device in _BOARDS:
+            raise ValueError(
+                f"Device '{device}' needs a newer BrainFlow (BoardIds.{_BOARDS[device]}): "
+                f"pip install -U brainflow"
+            )
         else:
             try:
                 self._board_id = int(device)
@@ -115,14 +135,10 @@ class BrainFlowSource(Node):
         self._timestamp_channel = BoardShim.get_timestamp_channel(self._board_id)
         self._sample_rate = BoardShim.get_sampling_rate(self._board_id)
 
-        # Resolve column names
-        if channels:
-            self._column_names = channels[:len(self._eeg_channels)]
-        elif device in CHANNEL_NAMES:
-            names = CHANNEL_NAMES[device]
-            self._column_names = names[:len(self._eeg_channels)]
-        else:
-            self._column_names = [f"Ch{i+1}" for i in range(len(self._eeg_channels))]
+        # Resolve column names: one per EEG channel, numbered where no name is known
+        names = channels or CHANNEL_NAMES.get(device) or []
+        count = len(self._eeg_channels)
+        self._column_names = list(names[:count]) + [f"Ch{i + 1}" for i in range(len(names), count)]
 
     def update(self):
         data = self._board.get_board_data()

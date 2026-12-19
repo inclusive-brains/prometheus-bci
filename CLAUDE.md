@@ -126,6 +126,9 @@ Vanilla JS frontends served by Timeflux UI (port 8002). Communication via WebSoc
   - It listens on 127.0.0.1:8888 only (`SETUP_UI_HOST` overrides it inside a container, where docker-compose publishes the port on the host's loopback) and accepts POSTs only from its own page and the Timeflux settings page (`ALLOWED_ORIGINS`, checked server side). Keep it that way: it rewrites `.env`.
   - `validate_values` checks every value against `SCHEMA` before `.env` is written. A new field needs the right `type` (and `options` for a select) or it will be refused.
   - A headset `id` is the name of its graph file: `app.yaml` loads `graphs/sources/eeg/<EEG_DEVICE>.yaml`. `test_headset_ids_name_their_graph` holds the two together.
+  - `HEADSETS` and `SCHEMA` have a copy in `ui/settings/assets/js/app.js` (the Timeflux settings page): change both, `tests/test_headsets.py` compares them.
+- `nodes/eeg/brainflow_source.py` — BrainFlow boards (`_BOARDS`, `CHANNEL_NAMES`); its docstring says how to add one. `graphs/sources/eeg/lsl.yaml` reads any LSL EEG stream.
+- `nodes/physio/polar.py` — Polar H10 over Bluetooth LE (bleak); it publishes `heart_peaks`, like `graphs/metrics/ppg.yaml` does from the PPG waveform. `graphs/metrics/hrv.yaml` computes the HRV metrics from that topic.
 - `scripts/tribe_export.py` — TRIBE v2 predictions to per-region JSON for Brain3D. Regions come from the Desikan-Killiany atlas (`REGION_LABELS`), never from vertex index ranges.
 - `ui/common/assets/js/timeflux.js` — WebSocket client library shared across all UIs
 - `deploy/Dockerfile` — Multi-stage production image (builder + runtime)
