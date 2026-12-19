@@ -6,9 +6,10 @@ services:
       context: ..
       dockerfile: deploy/Dockerfile
     container_name: prometheus-bci
+    # Published on the host's loopback only: the UI has no sign-in.
     ports:
-      - "8002:8002"   # Timeflux UI
-      - "8888:8888"   # Setup UI
+      - "127.0.0.1:8002:8002"   # Timeflux UI
+      - "127.0.0.1:8888:8888"   # Setup UI
     volumes:
       - ../data:/app/data
       - ../logs:/app/logs
@@ -55,8 +56,10 @@ services:
       dockerfile: deploy/Dockerfile
     container_name: prometheus-config
     command: python3 scripts/setup_ui.py
+    environment:
+      SETUP_UI_HOST: 0.0.0.0   # reachable through the published port below
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
     volumes:
       - ../.env:/app/.env
     profiles:
