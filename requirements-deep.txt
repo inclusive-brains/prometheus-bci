@@ -1,0 +1,3 @@
+# Optional: deep learning models for the classification pipelines (estimators/deep.py)
+braindecode>=1.0
+torch>=2.2

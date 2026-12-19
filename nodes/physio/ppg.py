@@ -159,6 +159,61 @@ class HRVTimeDomainCalculator(Node):
         self.o.data = hrv
 
 
+def hrv_indices(rr_ms):
+    """Time-domain HRV of a series of RR intervals (ms). See doc/metrics.md.
+
+    heart_rate (bpm); rmssd and ln_rmssd, the vagally mediated index that stays
+    valid on one minute (Task Force, 1996; Shaffer & Ginsberg, 2017; Munoz et
+    al., 2015); sdnn and pnn50, given for reference but meant for 5 min and
+    more; stress_index, Baevsky's SI = AMo / (2 Mo MxDMn) on 50 ms bins
+    (Baevsky & Chernikova, 2017).
+    """
+    rr = np.asarray(rr_ms, dtype=float)
+    diff = np.diff(rr)
+    rmssd = float(np.sqrt(np.mean(diff ** 2)))
+    bins = np.arange(rr.min() // 50 * 50, rr.max() + 50, 50)
+    counts, edges = np.histogram(rr, bins=bins)
+    mode = (edges[counts.argmax()] + 25) / 1000  # s
+    amplitude = counts.max() / len(rr) * 100  # % of intervals in the modal bin
+    spread = (rr.max() - rr.min()) / 1000  # s
+    return {
+        "heart_rate": float(60000 / rr.mean()),
+        "rmssd": rmssd,
+        "ln_rmssd": float(np.log(rmssd)) if rmssd > 0 else np.nan,
+        "sdnn": float(rr.std(ddof=1)),
+        "pnn50": float(np.mean(np.abs(diff) > 50) * 100),
+        "stress_index": float(amplitude / (2 * mode * spread)) if spread > 0 else np.nan,
+    }
+
+
+class HRVIndices(Node):
+    """Time-domain HRV indices of each incoming window of heartbeats (see hrv_indices).
+
+    Meant for windows of one minute: shorter ones are not valid for RMSSD.
+
+    Attributes:
+        i (Port): one row per heartbeat, indexed by its time.
+        o (Port): one row per window, indexed by the window's last beat.
+
+    Args:
+        min_intervals (int): fewer clean RR intervals than this give no output. Default: 30.
+    """
+
+    def __init__(self, min_rr=300, max_rr=2000, min_intervals=30):
+        super().__init__()
+        self.min_rr = min_rr
+        self.max_rr = max_rr
+        self.min_intervals = min_intervals
+
+    def update(self):
+        if not self.i.ready():
+            return
+        rr = rr_intervals_ms(self.i.data.index, self.min_rr, self.max_rr)
+        if len(rr) < self.min_intervals:
+            return
+        self.o.data = pd.DataFrame([hrv_indices(rr)], index=[self.i.data.index.max()])
+
+
 class ArousalMetric(Node):
 
     def __init__(self, weights=None):

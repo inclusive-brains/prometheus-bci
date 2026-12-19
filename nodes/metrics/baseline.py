@@ -36,14 +36,16 @@ class BaselineNormalize(Node):
         columns (list): columns to normalize; the others pass through. Default: all.
         begins (str), ends (str): event labels marking the baseline.
         min_values (int): a baseline with fewer values, or no spread, is ignored.
+        passthrough (bool): without a baseline, output the values unchanged (default) or nothing.
     """
 
-    def __init__(self, columns=None, begins="baseline_begins", ends="baseline_ends", min_values=10):
+    def __init__(self, columns=None, begins="baseline_begins", ends="baseline_ends", min_values=10, passthrough=True):
         super().__init__()
         self.columns = columns
         self.begins = begins
         self.ends = ends
         self.min_values = min_values
+        self.passthrough = passthrough
         self._recording = False
         self._values = []
         self._stats = None  # {column: (mean, std)}
@@ -63,7 +65,8 @@ class BaselineNormalize(Node):
         if self._recording:
             self._values.append(data[columns])
         if self._stats is None:
-            self.o.data = data
+            if self.passthrough:
+                self.o.data = data
             return
         out = data.copy()
         for column, (mean, std) in self._stats.items():

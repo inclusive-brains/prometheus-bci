@@ -24,7 +24,7 @@ Prometheus BCI is a brain-computer interface platform built on **Timeflux** for 
 ## Build & Run Commands
 
 ```bash
-make setup      # Create conda env (timeflux, python 3.10) + install deps
+make setup      # Create conda env (timeflux, python 3.12) + install deps
 make config     # Interactive .env editor in browser
 make run        # Launch setup_ui then timeflux daemon
 make sync-ui    # Propagate shared UI assets (CSS/JS) to all routes
@@ -33,7 +33,7 @@ make clean      # Destroy conda env
 make update     # Upgrade dependencies
 ```
 
-**Manual setup**: `conda create --name timeflux python=3.10 pytables && pip install -r requirements.txt`
+**Manual setup**: `conda create --name timeflux python=3.12 pytables && pip install -r requirements.txt` (3.10 to 3.12 supported; BITalino: `pip install -r requirements-bitalino.txt`
 
 **Run without hardware**: Set `EEG_DEVICE=dummy` and `PPG_DEVICE=fake` in `.env` — all UIs and classifiers work with synthetic data.
 
@@ -143,6 +143,9 @@ Vanilla JS frontends served by Timeflux UI (port 8002). Communication via WebSoc
   - A headset `id` is the name of its graph file: `app.yaml` loads `graphs/sources/eeg/<EEG_DEVICE>.yaml`. `test_headset_ids_name_their_graph` holds the two together.
   - `HEADSETS` and `SCHEMA` have a copy in `ui/settings/assets/js/app.js` (the Timeflux settings page): change both, `tests/test_headsets.py` compares them.
 - `nodes/eeg/brainflow_source.py` — BrainFlow boards (`_BOARDS`, `CHANNEL_NAMES`); its docstring says how to add one. `graphs/sources/eeg/lsl.yaml` reads any LSL EEG stream.
+- `nodes/eeg/indices.py`, `HRVIndices` in `nodes/physio/ppg.py`, `nodes/vision/eyes.py` — the literature indices (topics `eeg_indices`, `eeg_indices_rest`, `hrv_indices`; `perclos` and `blink_rate` in `facial_metrics`). `doc/metrics.mdx` gives each formula, reference and limit: a metric added or changed is documented there in the same change.
+- `estimators/deep.py` — `BraindecodeClassifier`: any braindecode model as a step of a classification pipeline (optional, `requirements-deep.txt`). Its tests are skipped where PyTorch is not installed.
+- `doc/` — the Mintlify documentation site (`docs.json`, `.mdx` pages). Check it with `cd doc && npx mint broken-links`.
 - `nodes/metrics/baseline.py` — `BaselineNormalize`, between each metric and its publisher: values against the resting baseline (`baseline_begins` / `baseline_ends` events), unchanged until one is recorded. `nodes/vision/multimodal_metric.py` combines sources with their weights whatever their rates.
 - `nodes/physio/polar.py` — Polar H10 over Bluetooth LE (bleak); it publishes `heart_peaks`, like `graphs/metrics/ppg.yaml` does from the PPG waveform. `graphs/metrics/hrv.yaml` computes the HRV metrics from that topic.
 - `scripts/tribe_export.py` — TRIBE v2 predictions to per-region JSON for Brain3D. Regions come from the Desikan-Killiany atlas (`REGION_LABELS`), never from vertex index ranges.

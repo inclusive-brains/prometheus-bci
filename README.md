@@ -89,7 +89,7 @@ make run      # Opens the configuration UI, then launches the application
 
 | Command        | Description                                              |
 |----------------|----------------------------------------------------------|
-| `make setup`   | Create the conda environment (Python 3.10) and install dependencies |
+| `make setup`   | Create the conda environment (Python 3.12) and install dependencies |
 | `make install` | Install Python dependencies only                         |
 | `make config`  | Open the interactive `.env` configuration UI             |
 | `make run`     | Configure and launch the Timeflux application            |
@@ -163,7 +163,7 @@ make setup && make run
 First, install Timeflux in a clean environment:
 
 ```bash
-conda create --name timeflux python=3.10 pytables
+conda create --name timeflux python=3.12 pytables
 conda activate timeflux
 ```
 
@@ -176,6 +176,8 @@ git clone https://github.com/inclusive-brains/prometheus-bci.git
 cd prometheus-bci
 pip install -r requirements.txt
 ```
+
+Python 3.10 to 3.12 are supported (CI runs the tests on both ends). The BITalino ECG is optional, because its Bluetooth dependency does not build everywhere: `pip install -r requirements-bitalino.txt` if you use one. The Docker images are still on Python 3.10.
 
 ### Updating
 
@@ -425,6 +427,12 @@ prometheus-bci/
 ├── data/                   # Recorded sessions (HDF5)
 └── logs/                   # Application logs
 ```
+
+## Documentation
+
+The documentation is a [Mintlify](https://mintlify.com) site in [`doc/`](doc/): quickstart, [devices](doc/devices.mdx), [metrics](doc/metrics.mdx) (formulas, references and limits) and ethics. Preview it with `cd doc && npx mint dev`. To publish it, connect the repository in the Mintlify dashboard with `doc` as the documentation directory.
+
+---
 
 ## Known Issues
 

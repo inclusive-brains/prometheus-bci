@@ -1,0 +1,48 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Prometheus BCI",
+  "colors": {
+    "primary": "#7C3AED",
+    "light": "#A78BFA",
+    "dark": "#5B21B6"
+  },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": [
+          "index",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "devices",
+          "metrics",
+          "models"
+        ]
+      },
+      {
+        "group": "Project",
+        "pages": [
+          "ethics"
+        ]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/inclusive-brains/prometheus-bci"
+      }
+    ]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/inclusive-brains/prometheus-bci"
+    }
+  }
+}

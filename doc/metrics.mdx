@@ -1,0 +1,77 @@
+---
+title: "Metrics"
+description: "Every metric the platform publishes: formula, sites, window, reference and limits"
+---
+
+What the platform computes from EEG, heartbeats and the camera, and how far each number can be trusted.
+
+**Read this first.** These are research indicators, not validated measures of a mental state and never a diagnosis. Each one is a formula from the literature, named here after what it computes. What it means for a given person depends on the task, the montage and the person: compare a person with their own resting baseline, not with someone else, and check any claim on a task with known difficulty (the N-back and Stroop pages are there for that).
+
+## Against the resting baseline
+
+When a baseline is recorded (`BASELINE_ENABLE`, mind control training page), each metric is also expressed against it: Φ((value − rest mean) / rest sd). 50% is the person's resting level, 84% one standard deviation above, 16% one below. Fixed population ranges are what the older 0-100% metrics use without a baseline, and they do not fit individuals.
+
+## EEG indices (`eeg_indices`, `eeg_indices_rest`)
+
+`nodes/eeg/indices.py`. One spectrum per 10 s window, every second: Welch, 2 s segments (0.5 Hz bins), **median** across segments so that a blink or a movement in a few segments does not move the result. Channels that are flat or noisier than 150 µV (sd) are left out. Bands: theta 4-8, alpha 8-13, beta 13-30 Hz, absolute power. Sites are found from 10-20 channel names; an index whose sites are missing is empty.
+
+| Column | Formula | Sites | Reference | Reading and limits |
+|---|---|---|---|---|
+| `engagement` | β / (α + θ) | central and parietal | Pope, Bogart & Bartolome (1995) | Rises with task engagement in vigilance tasks. Beta is contaminated by muscle activity on dry consumer headsets |
+| `workload` | θ frontal / α parietal | Fz and Pz when present, else frontal and parietal | Gevins et al. (1997); Smith et al. (2001); Gevins & Smith (2003); Holm et al. (2009) | Rises with working memory load and task difficulty. The best supported index here; needs frontal and parietal sites |
+| `fatigue` | (θ + α) / β | all | Jap et al. (2009) | Rose the most of four ratios over a monotonous drive (52 drivers), through a drop in beta |
+| `theta_beta` | θ / β | Fz and Cz when present, else frontal and central | Putman et al. (2014) | At rest, a higher frontal ratio went with lower self-reported attentional control between people (r = −.33, n = 77). Says little within one person |
+| `frontal_alpha_asymmetry` | ln(α right) − ln(α left) | F4/F3, F8/F7, AF4/AF3, AF8/AF7, Fp2/Fp1 pairs | Allen, Coan & Nazarian (2004); Coan & Allen (2004) | Positive: relatively more left frontal activity (approach motivation). Not a valence meter; needs minutes of data and a symmetric montage |
+| `posterior_alpha` | α / (1-30 Hz power) | parietal and occipital | Klimesch (1999) | Rises with eyes closed and relaxed wakefulness |
+| `alpha_peak_frequency` | centre of gravity of 7-13 Hz (Hz) | parietal and occipital | Klimesch (1999); centre of gravity after Doppelmayr et al. (1998) | A trait-like value (around 10 Hz). Meaningless without posterior alpha |
+
+The older ratio metrics (`eeg_cognitiveload_metric`, `eeg_attention_metric`, `eeg_stress_metric`, `eeg_arousal_metric`) are kept for the existing pages. They are band ratios scaled by a fixed constant; `eeg_stress` and `eeg_attention` rest on frontal beta and have no specific support in the literature. Prefer the indices above.
+
+## Heart rate variability (`hrv_indices`)
+
+`nodes/physio/ppg.py` (`HRVIndices`). One-minute windows of heartbeats, every 5 s, RR intervals kept between 300 and 2000 ms, at least 30 intervals.
+
+| Column | Definition | Reference | Reading and limits |
+|---|---|---|---|
+| `heart_rate` | 60000 / mean RR (bpm) | | |
+| `rmssd`, `ln_rmssd` | root mean square of successive RR differences (ms), and its log | Task Force (1996); Shaffer & Ginsberg (2017); Munoz et al. (2015) | Vagally mediated variability; falls under stress and effort. On 10 s to 2 min it agrees with 5 min recordings (r = 0.85 to 0.99, Munoz et al.), but ultra-short values remain proxies of the 5 min standard (Shaffer & Ginsberg) |
+| `sdnn` | sd of RR (ms) | Task Force (1996) | The Task Force standardizes 5 min and 24 h recordings and warns that SDNN from different durations must not be compared: on one minute, compare it only with other one-minute values |
+| `pnn50` | % of successive differences above 50 ms | Task Force (1996) | Same remark |
+| `stress_index` | Baevsky: AMo / (2 · Mo · MxDMn), 50 ms bins | Baevsky & Chernikova (2017) | Rises when variability narrows. Mo and MxDMn in seconds, AMo in %. The value depends on the bin width, and tools differ (Kubios reports its square root, on detrended data): compare it only with values computed the same way. The formula is taken from secondary sources |
+
+HRV depends on age, fitness, posture and breathing: only the change against the person's own rest means something. The older `ppg_*_metric` topics combine these indices with fixed weights and ranges over 10 s windows, too short for anything but heart rate; prefer `hrv_indices`.
+
+## Camera (`facial_metrics`)
+
+| Column | Definition | Reference | Reading and limits |
+|---|---|---|---|
+| `perclos` | share of the last minute with the eyes at least 80% closed, the open and closed levels being the person's own (95th and 5th percentiles of the eye aspect ratio) | Wierwille et al. (1994); Dinges et al. (1998) | Of the camera measures tested, the one that followed lapses of vigilance best, in a small study (14 men kept awake 42 h). The sources score eyelid closure over the pupil by eye; here it is approximated from the eye aspect ratio. Empty for the first 20 s |
+| `blink_rate` | closures shorter than 0.5 s, per minute | Stern, Boyer & Schroeder (1994) | Rises with time on task; falls with visual load |
+| `vigilance` | eye aspect ratio scaled to 0-1 | | Instant eye opening, not a validated measure |
+| `attention`, `stress` | from head and eye speed | | Movement, not a mental state. Kept for the existing pages |
+
+## Multimodal (`multimodal_*`)
+
+Weighted means of the older EEG, PPG and camera metrics (`graphs/metrics/multimodal.yaml`). The weights are choices, not estimates: no study supports them. A fusion worth trusting would be fitted on labelled sessions (N-back levels, for instance).
+
+## References
+
+- Allen, J. J. B., Coan, J. A., & Nazarian, M. (2004). Issues and assumptions on the road from raw signals to metrics of frontal EEG asymmetry in emotion. *Biological Psychology, 67*(1-2), 183-218. [doi:10.1016/j.biopsycho.2004.03.007](https://doi.org/10.1016/j.biopsycho.2004.03.007)
+- Baevsky, R. M., & Chernikova, A. G. (2017). Heart rate variability analysis: physiological foundations and main methods. *Cardiometry, 10*, 66-76. [doi:10.12710/cardiometry.2017.10.6676](https://doi.org/10.12710/cardiometry.2017.10.6676)
+- Coan, J. A., & Allen, J. J. B. (2004). Frontal EEG asymmetry as a moderator and mediator of emotion. *Biological Psychology, 67*(1-2), 7-49. [doi:10.1016/j.biopsycho.2004.03.002](https://doi.org/10.1016/j.biopsycho.2004.03.002)
+- Dinges, D. F., & Grace, R. (1998). *PERCLOS: A valid psychophysiological measure of alertness as assessed by psychomotor vigilance* (Tech Brief FHWA-MCRT-98-006). Federal Highway Administration. [doi:10.21949/1502740](https://doi.org/10.21949/1502740)
+- Dinges, D. F., Mallis, M. M., Maislin, G., & Powell, J. W. (1998). *Evaluation of techniques for ocular measurement as an index of fatigue and the basis for alertness management* (DOT HS 808 762). NHTSA.
+- Doppelmayr, M., Klimesch, W., Pachinger, T., & Ripper, B. (1998). Individual differences in brain dynamics: important implications for the calculation of event-related band power. *Biological Cybernetics, 79*, 49-57.
+- Gevins, A., & Smith, M. E. (2003). Neurophysiological measures of cognitive workload during human-computer interaction. *Theoretical Issues in Ergonomics Science, 4*(1-2), 113-131. [doi:10.1080/14639220210159717](https://doi.org/10.1080/14639220210159717)
+- Gevins, A., Smith, M. E., McEvoy, L., & Yu, D. (1997). High-resolution EEG mapping of cortical activation related to working memory. *Cerebral Cortex, 7*(4), 374-385. [doi:10.1093/cercor/7.4.374](https://doi.org/10.1093/cercor/7.4.374)
+- Holm, A., Lukander, K., Korpela, J., Sallinen, M., & Müller, K. M. I. (2009). Estimating brain load from the EEG. *TheScientificWorldJournal, 9*, 639-651. [doi:10.1100/tsw.2009.83](https://doi.org/10.1100/tsw.2009.83)
+- Jap, B. T., Lal, S., Fischer, P., & Bekiaris, E. (2009). Using EEG spectral components to assess algorithms for detecting fatigue. *Expert Systems with Applications, 36*(2), 2352-2359. [doi:10.1016/j.eswa.2007.12.043](https://doi.org/10.1016/j.eswa.2007.12.043)
+- Klimesch, W. (1999). EEG alpha and theta oscillations reflect cognitive and memory performance: a review and analysis. *Brain Research Reviews, 29*(2-3), 169-195. [doi:10.1016/S0165-0173(98)00056-3](https://doi.org/10.1016/S0165-0173(98)00056-3)
+- Munoz, M. L., van Roon, A., Riese, H., et al. (2015). Validity of (ultra-)short recordings for heart rate variability measurements. *PLoS ONE, 10*(9), e0138921. [doi:10.1371/journal.pone.0138921](https://doi.org/10.1371/journal.pone.0138921)
+- Pope, A. T., Bogart, E. H., & Bartolome, D. S. (1995). Biocybernetic system evaluates indices of operator engagement in automated task. *Biological Psychology, 40*(1-2), 187-195. [doi:10.1016/0301-0511(95)05116-3](https://doi.org/10.1016/0301-0511(95)05116-3)
+- Putman, P., Verkuil, B., Arias-Garcia, E., Pantazi, I., & van Schie, C. (2014). EEG theta/beta ratio as a potential biomarker for attentional control and resilience against deleterious effects of stress on attention. *Cognitive, Affective, & Behavioral Neuroscience, 14*(2), 782-791. [doi:10.3758/s13415-013-0238-7](https://doi.org/10.3758/s13415-013-0238-7)
+- Shaffer, F., & Ginsberg, J. P. (2017). An overview of heart rate variability metrics and norms. *Frontiers in Public Health, 5*, 258. [doi:10.3389/fpubh.2017.00258](https://doi.org/10.3389/fpubh.2017.00258)
+- Smith, M. E., Gevins, A., Brown, H., Karnik, A., & Du, R. (2001). Monitoring task loading with multivariate EEG measures during complex forms of human-computer interaction. *Human Factors, 43*(3), 366-380. [doi:10.1518/001872001775898287](https://doi.org/10.1518/001872001775898287)
+- Stern, J. A., Boyer, D., & Schroeder, D. (1994). Blink rate: a possible measure of fatigue. *Human Factors, 36*(2), 285-297. [doi:10.1177/001872089403600209](https://doi.org/10.1177/001872089403600209)
+- Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology (1996). Heart rate variability: standards of measurement, physiological interpretation, and clinical use. *Circulation, 93*(5), 1043-1065. [doi:10.1161/01.CIR.93.5.1043](https://doi.org/10.1161/01.CIR.93.5.1043)
+- Wierwille, W. W., Ellsworth, L. A., et al. (1994). *Research on vehicle-based driver status/performance monitoring: development, validation, and refinement of algorithms for detection of driver drowsiness* (DOT HS 808 247). NHTSA.

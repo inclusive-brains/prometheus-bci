@@ -14,6 +14,25 @@ graphs:
       params:
         length: 10
         step: 1
+    # Literature indices (doc/metrics.md): raw values, and against the resting baseline
+    - id: indices
+      module: nodes.eeg.indices
+      class: SpectralIndices
+    - id: pub_indices
+      module: timeflux.nodes.zmq
+      class: Pub
+      params:
+        topic: eeg_indices
+    - id: baseline_indices
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
+      params:
+        passthrough: false
+    - id: pub_indices_rest
+      module: timeflux.nodes.zmq
+      class: Pub
+      params:
+        topic: eeg_indices_rest
     - id: cognitiveload
       module: nodes.eeg.ratio
       class: Ratio
@@ -115,6 +134,16 @@ graphs:
     edges:
       - source: sub_eeg:eeg_filtered
         target: window
+      - source: window
+        target: indices
+      - source: indices
+        target: pub_indices
+      - source: indices
+        target: baseline_indices
+      - source: sub_events:events
+        target: baseline_indices:events
+      - source: baseline_indices
+        target: pub_indices_rest
       - source: window
         target: cognitiveload
       - source: cognitiveload

@@ -1,0 +1,50 @@
+---
+title: "Models"
+description: "The classifiers behind mental commands, and how to plug in a deep learning model from braindecode"
+---
+
+## The default: Riemannian geometry
+
+Motor imagery is classified from 0.9 s windows: covariance matrix of the channels, projection to the tangent space, logistic regression (`graphs/classification/motor_and_blink.yaml`). It trains in a fraction of a second on the 100 to 120 repetitions per class of a calibration, which is why it is the default.
+
+## braindecode models
+
+`estimators/deep.py` makes any [braindecode](https://braindecode.org) model a step of the same pipeline: EEGNet, ShallowFBCSPNet, Deep4Net, ATCNet, EEGConformer and the others in `braindecode.models`.
+
+```bash
+pip install -r requirements-deep.txt   # braindecode and PyTorch
+```
+
+In the graph, replace the covariance, tangent space and logistic regression steps:
+
+```yaml
+steps:
+  - module: timeflux.estimators.transformers.shape
+    class: Transpose
+    args:
+      axes: [0, 2, 1]
+  - module: estimators.deep
+    class: BraindecodeClassifier
+    args:
+      model: ShallowFBCSPNet
+      sfreq: 250
+      max_epochs: 100
+```
+
+`BraindecodeClassifier` takes epochs shaped (trials, channels, times), standardizes each channel on the training epochs, trains the network, and gives class probabilities to the accumulator like any other classifier. `model_kwargs` reaches the model's constructor, `device` selects `cpu`, `cuda` or `mps`.
+
+<Warning>
+  A network needs more trials than the Riemannian pipeline to do as well, and takes seconds to train instead of milliseconds. Compare both on your own recordings before switching.
+</Warning>
+
+### What was checked
+
+On synthetic motor imagery (200 trials, 8 channels, 0.9 s at 250 Hz, mu power dropping over the hemisphere opposite the imagined hand), 5-fold cross-validation:
+
+| Pipeline | Accuracy | Time |
+|---|---|---|
+| Covariances, tangent space, logistic regression | 0.94 ± 0.04 | under 1 s |
+| braindecode EEGNet, 60 epochs | 0.76 ± 0.13 | 13 s |
+| braindecode ShallowFBCSPNet, 60 epochs | 1.00 ± 0.00 | 9 s |
+
+This shows the bridge trains and predicts; it says nothing about real EEG, where the ranking can differ. It has not been run inside a live Timeflux session yet.

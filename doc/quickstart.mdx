@@ -1,0 +1,50 @@
+---
+title: "Quickstart"
+description: "Install Prometheus BCI and run it with simulated signals"
+---
+
+## Install
+
+You need [conda](https://docs.conda.io/en/latest/miniconda.html). Python 3.10 to 3.12 are supported.
+
+```bash
+git clone https://github.com/inclusive-brains/prometheus-bci.git
+cd prometheus-bci
+make setup    # creates the conda environment and installs the dependencies
+make run      # opens the configuration page, then starts the application
+```
+
+By default the EEG and the heart signal are simulated, so everything can be tried without a headset. The interfaces are then at `http://localhost:8002/`.
+
+<Note>
+  The BITalino ECG is optional: `pip install -r requirements-bitalino.txt` if you use one.
+</Note>
+
+## Configure
+
+`make config` opens a page that writes the `.env` file: the headset, the heart sensor, the camera, the training paradigm. See [Devices](/devices) for the settings of each headset.
+
+## A first session
+
+<Steps>
+  <Step title="Check the signal">
+    Open the EEG Quality page and wait for the channels to settle.
+  </Step>
+  <Step title="Record a resting baseline">
+    Set `BASELINE_ENABLE=true`. The training page then starts with a rest period, and the metrics are expressed against it: 50% is your resting level.
+  </Step>
+  <Step title="Calibrate">
+    Motor imagery needs 100 to 120 repetitions per class with a 14-channel headset. Blinks need 10 to 15.
+  </Step>
+  <Step title="Use it">
+    The metrics pages, the mind keyboard and the robotic arm read the same streams.
+  </Step>
+</Steps>
+
+## Tests
+
+```bash
+python -m pytest tests -q
+```
+
+The suite needs no hardware: Timeflux and the device libraries are mocked.

@@ -1,5 +1,6 @@
 # Standard library imports
 from datetime import datetime
+import time
 from concurrent.futures import ThreadPoolExecutor
 from collections import deque
 import traceback
@@ -17,6 +18,8 @@ from filterpy.kalman import KalmanFilter
 from timeflux.core.node import Node
 from timeflux.core.exceptions import WorkerInterrupt
 from timeflux.helpers.clock import now
+
+from nodes.vision.eyes import EyeClosure
 
 # pyautogui (needs a display) and DeepFace (loads TensorFlow) are imported where
 # they are used, so that importing this module works on a headless machine.
@@ -234,6 +237,7 @@ class UnifiedFacialMetricsAndTracking(Node):
         self.smooth_factor = 0.5
         self.tracking_enabled = False
         self.smile_detected = False
+        self._eyes = EyeClosure()
         self.kf = self._initialize_kalman_filter()
         self._cursor_executor = ThreadPoolExecutor(max_workers=1)
 
@@ -319,7 +323,7 @@ class UnifiedFacialMetricsAndTracking(Node):
 
     def _send_default_values(self):
         current_timestamp = np.datetime64(datetime.utcnow())
-        df = pd.DataFrame([[0.0]*10], columns=['head_speed', 'left_eye_speed', 'right_eye_speed', 'avg_eye_speed', 'left_EAR', 'right_EAR', 'EAR', 'attention', 'vigilance', 'stress'])
+        df = pd.DataFrame([[0.0]*10 + [np.nan, np.nan]], columns=['head_speed', 'left_eye_speed', 'right_eye_speed', 'avg_eye_speed', 'left_EAR', 'right_EAR', 'EAR', 'attention', 'vigilance', 'stress', 'perclos', 'blink_rate'])
         self.o.set(df.astype(np.float64).values, timestamps=[current_timestamp], names=df.columns.tolist())
 
     def update(self):
@@ -354,6 +358,8 @@ class UnifiedFacialMetricsAndTracking(Node):
                     attention = 0 if left_EAR < eye_closed_threshold and right_EAR < eye_closed_threshold else self._calculate_attention(head_speed, avg_eye_speed)
 
                     vigilance = self._calculate_vigilance(EAR)
+                    # PERCLOS and blink rate over the last minute (nodes/vision/eyes.py)
+                    perclos, blink_rate = self._eyes.update(time.time(), EAR)
                     stress = self._calculate_stress(head_speed, avg_eye_speed)
 
                     data = {
@@ -366,7 +372,9 @@ class UnifiedFacialMetricsAndTracking(Node):
                         'EAR': EAR,
                         'attention': attention,
                         'vigilance': vigilance,
-                        'stress': stress
+                        'stress': stress,
+                        'perclos': perclos,
+                        'blink_rate': blink_rate
                     }
 
                     df = pd.DataFrame([data]).astype(np.float64)

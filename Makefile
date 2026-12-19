@@ -2,7 +2,7 @@
 # Requires: conda (Miniconda or Anaconda)
 
 ENV_NAME = timeflux
-PYTHON_VERSION = 3.10
+PYTHON_VERSION = 3.12
 APP_CONFIG = app.yaml
 PORT = 8002
 

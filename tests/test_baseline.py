@@ -86,3 +86,9 @@ def test_a_new_baseline_replaces_the_previous(node):
         _step(node, list(np.random.default_rng(1).normal(level, 0.05, 20)))
         _step(node, events=_events("baseline_ends"))
     assert _step(node, [0.8])["eeg_stress"].iloc[0] == pytest.approx(0.5, abs=0.1)
+
+
+def test_without_passthrough_nothing_comes_out_before_a_baseline():
+    n = BaselineNormalize(passthrough=False)
+    n.logger = MagicMock()
+    assert _step(n, [0.3, 0.7]) is None
