@@ -12,22 +12,69 @@ from mediapipe.tasks.python import vision
 import numpy as np
 import pandas as pd
 from filterpy.kalman import KalmanFilter
-import pyautogui
-from deepface import DeepFace
 
 # Timeflux imports
 from timeflux.core.node import Node
+from timeflux.core.exceptions import WorkerInterrupt
 from timeflux.helpers.clock import now
+
+# pyautogui (needs a display) and DeepFace (loads TensorFlow) are imported where
+# they are used, so that importing this module works on a headless machine.
+
+
+class SharedCamera:
+    """One capture per device, shared by the camera nodes of a graph.
+
+    The nodes of a graph run one after another in the same process. Opening the
+    same device once per node fails on some systems, or splits the frames
+    between the nodes. Here the device is opened once, and each node reads
+    every frame once: a node asking again for a frame it has already seen
+    makes the camera grab the next one.
+    """
+
+    _open = {}
+
+    @classmethod
+    def acquire(cls, device):
+        camera = cls._open.get(device)
+        if camera is None:
+            camera = cls(device)
+            cls._open[device] = camera
+        camera._users += 1
+        return camera
+
+    def __init__(self, device):
+        self._device = device
+        self._cap = cv2.VideoCapture(device)
+        if not self._cap.isOpened():
+            raise ValueError(f"Unable to open video camera {device}")
+        self._users = 0
+        self._frame_id = 0
+        self._ok, self._frame = False, None
+        self._seen = {}
+
+    def read(self, reader):
+        """The current frame if `reader` has not seen it yet, else a new one."""
+        key = id(reader)
+        if self._frame_id == 0 or self._seen.get(key) == self._frame_id:
+            self._ok, self._frame = self._cap.read()
+            self._frame_id += 1
+        self._seen[key] = self._frame_id
+        return self._ok, self._frame
+
+    def release(self, reader=None):
+        self._seen.pop(id(reader), None)
+        self._users -= 1
+        if self._users <= 0:
+            self._cap.release()
+            self._open.pop(self._device, None)
 
 class FaceBlendshapes(Node):
     """Node to detect face blendshapes using MediaPipe."""
     
     def __init__(self, device=0, model_path='nodes/model/face_landmarker_v2_with_blendshapes.task'):
         super().__init__()
-        # Initialize video capture
-        self._cap = cv2.VideoCapture(device)
-        if not self._cap.isOpened():
-            raise ValueError("Unable to open video camera")
+        self._camera = SharedCamera.acquire(device)
         
         # Define all possible blendshape categories with default value zero
         self.default_blendshapes = {
@@ -61,7 +108,7 @@ class FaceBlendshapes(Node):
 
     def update(self):
         # Capture image from camera
-        ret, frame = self._cap.read()
+        ret, frame = self._camera.read(self)
         if not ret:
             self.logger.error("Failed to capture image")
             self._send_default_blendshapes()
@@ -94,71 +141,18 @@ class FaceBlendshapes(Node):
         self.o.set(df.values, timestamps=[current_timestamp], names=df.columns.tolist())
 
     def terminate(self):
-        """Release the camera and close OpenCV windows."""
-        self._cap.release()
-        cv2.destroyAllWindows()
-
-class FacialLandmarks(Node):
-    """Node to detect facial landmarks using MediaPipe."""
-    
-    def __init__(self, device=0, model_path='nodes/model/face_landmarker_v2_with_blendshapes.task'):
-        self._cap = cv2.VideoCapture(device)
-        if not self._cap.isOpened():
-            raise ValueError("Unable to open video camera")
-
-        base_options = mp.tasks.BaseOptions(model_asset_path=model_path)
-        options = mp.tasks.vision.FaceLandmarkerOptions(
-            base_options=base_options,
-            output_face_blendshapes=False,
-            output_facial_transformation_matrixes=False,
-            num_faces=1
-        )
-        self._detector = mp.tasks.vision.FaceLandmarker.create_from_options(options)
-
-    def update(self):
-        ret, frame = self._cap.read()
-        if not ret:
-            self.logger.error("Failed to capture image")
-            return
-        
-        rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
-        detection_result = self._detector.detect(mp_image)
-
-        if detection_result and detection_result.face_landmarks:
-            face_landmarks = detection_result.face_landmarks[0]
-
-            # Store facial landmarks directly
-            landmarks = {f'landmark_{i}': (landmark.x, landmark.y) for i, landmark in enumerate(face_landmarks)}
-
-            df = pd.DataFrame([landmarks])
-            self.o.set(df.values)  # Output DataFrame without timestamps
-
-        else:
-            self._send_default_landmarks()
-
-    def _send_default_landmarks(self):
-        # Output default (0, 0) for each landmark if no landmarks are detected
-        landmarks = {f'landmark_{i}': (0.0, 0.0) for i in range(468)}  # Assuming 468 landmarks
-        df = pd.DataFrame([landmarks])
-        self.o.set(df.values)
-
-    def terminate(self):
-        self._cap.release()
-        cv2.destroyAllWindows()
-
-
+        """Release the camera."""
+        self._camera.release(self)
 
 class EmotionNode(Node):
     """Node to analyze emotions from facial expressions using DeepFace."""
     
-    def __init__(self, fork_size=10):
+    def __init__(self, device=0, fork_size=10):
         super().__init__()
         self.logger.info("EmotionNode initialization")
-        self.cap = cv2.VideoCapture(0)
-        if not self.cap.isOpened():
-            self.logger.error("Error: Unable to open camera.")
-            raise ValueError("Unable to open camera.")
+        from deepface import DeepFace
+        self._deepface = DeepFace
+        self._camera = SharedCamera.acquire(device)
         
         # Variables
         self.previous_time = pd.Timestamp.utcnow()
@@ -168,14 +162,14 @@ class EmotionNode(Node):
 
     def update(self):
         current_time = pd.Timestamp.utcnow()
-        ret, frame = self.cap.read()
+        ret, frame = self._camera.read(self)
         if not ret:
             self.logger.error("Error: Unable to capture image.")
             return
 
         # Analyze the emotion of the detected face using DeepFace
         try:
-            result = DeepFace.analyze(frame, 
+            result = self._deepface.analyze(frame, 
                                       actions=['emotion'], 
                                       enforce_detection=False,
                                      )
@@ -200,19 +194,22 @@ class EmotionNode(Node):
 
     def terminate(self):
         self.logger.info("Releasing camera")
-        self.cap.release()
-        cv2.destroyAllWindows()
+        self._camera.release(self)
 
 class UnifiedFacialMetricsAndTracking(Node):
     """Node to unify facial metrics calculation and cursor tracking."""
     
-    def __init__(self, device=0, model_path='nodes/model/face_landmarker_v2_with_blendshapes.task', scale_factor=100):
+    def __init__(self, device=0, model_path='nodes/model/face_landmarker_v2_with_blendshapes.task', scale_factor=100,
+                 preview=True):
+        """
+        :param preview: show the camera in a window, where 'q' stops Timeflux and '$' toggles
+            cursor tracking. Turned off by itself when there is no display.
+        """
         super().__init__()
-        self._cap = cv2.VideoCapture(device)
-        if not self._cap.isOpened():
-            raise ValueError("Impossible d'ouvrir la caméra vidéo")
+        self._camera = SharedCamera.acquire(device)
+        self._preview = preview
 
-        # Configure le détecteur de visage
+        # Face detector
         base_options = mp.tasks.BaseOptions(model_asset_path=model_path)
         options = mp.tasks.vision.FaceLandmarkerOptions(
             base_options=base_options,
@@ -222,10 +219,10 @@ class UnifiedFacialMetricsAndTracking(Node):
         )
         self._detector = mp.tasks.vision.FaceLandmarker.create_from_options(options)
         
-        # Initialisation des constantes et des configurations
+        # Landmark indices
         self.LEFT_EYE = [33, 160, 158, 133, 153, 144]
         self.RIGHT_EYE = [362, 385, 387, 263, 373, 380]
-        self.NOSE_TIP = 1  # Repère pour le bout du nez
+        self.NOSE_TIP = 1  # Tip of the nose
         
         self.previous_landmarks = None
         self.previous_timestamp = None
@@ -262,6 +259,7 @@ class UnifiedFacialMetricsAndTracking(Node):
         delta_y = smoothed_y - self.prev_y
         delta_x = -delta_x
         if abs(delta_x) > self.movement_threshold or abs(delta_y) > self.movement_threshold:
+            import pyautogui
             cursor_x, cursor_y = pyautogui.position()
             amplified_delta_x = delta_x * self.amplification_factor
             amplified_delta_y = delta_y * self.amplification_factor
@@ -325,9 +323,9 @@ class UnifiedFacialMetricsAndTracking(Node):
         self.o.set(df.astype(np.float64).values, timestamps=[current_timestamp], names=df.columns.tolist())
 
     def update(self):
-        ret, frame = self._cap.read()
+        ret, frame = self._camera.read(self)
         if not ret:
-            self.logger.error("Échec de la capture d'image")
+            self.logger.error("Failed to capture image")
             self._send_default_values()
             return
         
@@ -403,18 +401,29 @@ class UnifiedFacialMetricsAndTracking(Node):
             self._cursor_executor.submit(self._move_cursor, smoothed_x, smoothed_y)
             if self._is_smiling(landmarks):
                 if not self.smile_detected:
+                    import pyautogui
                     pyautogui.click()
                     self.smile_detected = True
             else:
                 self.smile_detected = False
-        cv2.imshow('Face Tracking', frame)
-        key = cv2.waitKey(1) & 0xFF
+        if self._preview:
+            self._show(frame)
+
+    def _show(self, frame):
+        try:
+            cv2.imshow('Face Tracking', frame)
+            key = cv2.waitKey(1) & 0xFF
+        except cv2.error as error:
+            self.logger.warning(f"No display for the camera preview, turning it off: {error}")
+            self._preview = False
+            return
         if key == ord('q'):
-            raise WorkerInterrupt
+            raise WorkerInterrupt()
         elif key == ord('$'):
             self.tracking_enabled = not self.tracking_enabled
 
     def terminate(self):
         self._cursor_executor.shutdown(wait=False)
-        self._cap.release()
-        cv2.destroyAllWindows()
+        self._camera.release(self)
+        if self._preview:
+            cv2.destroyAllWindows()
