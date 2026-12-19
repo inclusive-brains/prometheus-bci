@@ -72,7 +72,10 @@ def bandpower(data, rate, bands, normalize=False):
     data = data.values.T
     flat = list(sum(bands.values(), ()))
     fmin, fmax = min(flat), max(flat)
-    nperseg = int((2 / fmin) * rate)
+    # Welch segments of 2 s at least: 0.5 Hz bins. Segments of two cycles of the
+    # lowest frequency gave 4 Hz bins at fmin = 8 Hz, so an alpha band (8-12 Hz)
+    # held one or two bins, and at 250 Hz a single one, which integrates to 0.
+    nperseg = min(data.shape[-1], int(max(2 / fmin, 2.0) * rate))
     freqs, psd = welch(data, rate, nperseg=nperseg)
 
     mask = np.logical_and(freqs >= fmin, freqs <= fmax)
