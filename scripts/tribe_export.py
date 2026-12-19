@@ -11,8 +11,14 @@ Usage:
     python scripts/tribe_export.py --stimulus path/to/video.mp4 --timestamp 10  # specific timepoint (seconds)
 
 Prerequisites:
-    pip install tribev2
+    pip install tribev2 mne nibabel
     # LLaMA 3.2 access required (HuggingFace gated model)
+    # The first run downloads FreeSurfer's fsaverage subject (MNE), for the parcellation.
+
+Regions: each fsaverage5 vertex is assigned by the Desikan-Killiany atlas (aparc),
+grouped into the six regions the UI shows (REGION_LABELS). Activations are
+normalized min-max across those six regions, so the values are relative: the
+most active region is always 1 and the least active 0.
 
 Output JSON format:
     {
@@ -37,37 +43,57 @@ from pathlib import Path
 
 import numpy as np
 
-# fsaverage5 vertex-to-region mapping
-# Each hemisphere has 10242 vertices. We define rough ROI masks based on
-# the Desikan-Killiany atlas vertex index ranges on fsaverage5.
-# These are approximate but sufficient for a 6-region visualization.
+# TRIBE v2 predicts one value per fsaverage5 vertex: 10242 per hemisphere,
+# left hemisphere first.
 N_VERTICES_HEMI = 10242
 N_VERTICES = N_VERTICES_HEMI * 2
 
-# Approximate vertex index ranges per region (left hemisphere).
-# Right hemisphere mirrors at offset N_VERTICES_HEMI.
-# Derived from fsaverage5 Desikan-Killiany parcellation centroids.
-REGION_VERTEX_RANGES_LH = {
-    "prefrontal": (0, 1200),
-    "frontal":    (1200, 3200),
-    "motor":      (3200, 4400),
-    "parietal":   (4400, 6500),
-    "temporal":   (6500, 8600),
-    "occipital":  (8600, N_VERTICES_HEMI),
+# Desikan-Killiany (aparc) labels grouped into the six regions of the Brain3D UI.
+# Cingulate, insula and the medial wall belong to none of them and are left out.
+REGION_LABELS = {
+    "prefrontal": ["superiorfrontal", "rostralmiddlefrontal", "frontalpole", "lateralorbitofrontal",
+                   "medialorbitofrontal", "parsorbitalis", "parstriangularis"],
+    "frontal":    ["caudalmiddlefrontal", "parsopercularis"],
+    "motor":      ["precentral", "paracentral"],
+    "parietal":   ["postcentral", "superiorparietal", "inferiorparietal", "supramarginal", "precuneus"],
+    "temporal":   ["superiortemporal", "middletemporal", "inferiortemporal", "bankssts", "fusiform",
+                   "transversetemporal", "entorhinal", "parahippocampal", "temporalpole"],
+    "occipital":  ["lateraloccipital", "lingual", "cuneus", "pericalcarine"],
 }
+
+
+def region_masks_from_labels(lh_labels, rh_labels):
+    """Boolean masks over both hemispheres, from one aparc label name per fsaverage5 vertex."""
+    labels = np.concatenate([np.asarray(lh_labels, dtype=object), np.asarray(rh_labels, dtype=object)])
+    if labels.shape != (N_VERTICES,):
+        raise ValueError(f"expected {N_VERTICES_HEMI} labels per hemisphere, got {len(lh_labels)} and {len(rh_labels)}")
+    return {region: np.isin(labels, names) for region, names in REGION_LABELS.items()}
+
+
+def load_aparc_fsaverage5():
+    """Desikan-Killiany label name of each fsaverage5 vertex, per hemisphere.
+
+    fsaverage5 is a subset of fsaverage: its vertices are the first 10242 of
+    fsaverage's (same positions on the sphere), so fsaverage's aparc annotation,
+    restricted to those vertices, is the fsaverage5 parcellation.
+    """
+    import mne
+
+    subjects_dir = mne.datasets.fetch_fsaverage(verbose=False).parent
+    per_hemi = {}
+    for hemi in ("lh", "rh"):
+        names = np.full(N_VERTICES_HEMI, "unknown", dtype=object)
+        for label in mne.read_labels_from_annot("fsaverage", "aparc", hemi=hemi,
+                                                subjects_dir=subjects_dir, verbose=False):
+            vertices = label.vertices[label.vertices < N_VERTICES_HEMI]
+            names[vertices] = label.name.rsplit("-", 1)[0]
+        per_hemi[hemi] = names
+    return per_hemi["lh"], per_hemi["rh"]
 
 
 def get_region_masks():
     """Build boolean masks for each region across both hemispheres."""
-    masks = {}
-    for region, (start, end) in REGION_VERTEX_RANGES_LH.items():
-        mask = np.zeros(N_VERTICES, dtype=bool)
-        # Left hemisphere
-        mask[start:end] = True
-        # Right hemisphere (mirrored)
-        mask[N_VERTICES_HEMI + start : N_VERTICES_HEMI + end] = True
-        masks[region] = mask
-    return masks
+    return region_masks_from_labels(*load_aparc_fsaverage5())
 
 
 def normalize_activations(region_means):
@@ -114,17 +140,12 @@ def run_tribe_inference(stimulus_path, timestamp_sec=None):
         actual_time = None
 
     # Compute per-region mean activation
+    if activation.shape[0] != N_VERTICES:
+        print(f"ERROR: expected {N_VERTICES} fsaverage5 vertices, TRIBE returned {activation.shape[0]}",
+              file=sys.stderr)
+        sys.exit(1)
     masks = get_region_masks()
-    n_verts = activation.shape[0]
-
-    # Handle case where prediction has fewer vertices (padding/truncation)
-    region_means = {}
-    for region, mask in masks.items():
-        region_mask = mask[:n_verts]
-        if region_mask.any():
-            region_means[region] = float(activation[region_mask].mean())
-        else:
-            region_means[region] = 0.0
+    region_means = {region: float(activation[mask].mean()) for region, mask in masks.items()}
 
     # Normalize to [0, 1]
     normalized = normalize_activations(region_means)
@@ -173,6 +194,8 @@ def main():
         "stimulus": stimulus_name,
         "model": "tribev2",
         "timestamp_sec": timestamp,
+        "atlas": "Desikan-Killiany (aparc) on fsaverage5",
+        "normalization": "min-max across the six regions (relative, not absolute)",
         "regions": regions,
     }
 
