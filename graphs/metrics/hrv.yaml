@@ -17,6 +17,22 @@ graphs:
           length: 10
           step: 1
           rate: 1
+      # One-minute HRV indices (doc/metrics.md): the shortest window RMSSD is valid on
+      - id: rolling_minute
+        module: timeflux.nodes.window
+        class: Slide
+        params:
+          length: 60
+          step: 5
+          rate: 1
+      - id: hrv_indices
+        module: nodes.physio.ppg
+        class: HRVIndices
+      - id: pub_hrv_indices
+        module: timeflux.nodes.zmq
+        class: Pub
+        params:
+          topic: hrv_indices
       - id: hrv_calculator
         module: nodes.physio.ppg
         class: HRVTimeDomainCalculator
@@ -94,6 +110,12 @@ graphs:
     edges:
       - source: sub_peaks:heart_peaks
         target: rolling
+      - source: sub_peaks:heart_peaks
+        target: rolling_minute
+      - source: rolling_minute
+        target: hrv_indices
+      - source: hrv_indices
+        target: pub_hrv_indices
       - source: rolling
         target: hrv_calculator
       - source: hrv_calculator

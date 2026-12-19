@@ -1,0 +1,45 @@
+---
+title: "Devices"
+description: "Supported headsets and heart sensors, their settings, and how to add one"
+---
+
+`EEG_DEVICE` in `.env` names a graph file: `graphs/sources/eeg/<EEG_DEVICE>.yaml`. The setup UI (`make config`) writes it.
+
+## EEG headsets
+
+| `EEG_DEVICE` | Headset | Through | Channels |
+|---|---|---|---|
+| `dummy` | Simulated EEG | built in | 14 |
+| `emotiv_insight`, `emotiv_epoch_x`, `emotiv_epoch_plus`, `emotiv_mn8`, `emotiv_mw20` | Emotiv | EmotivPRO's LSL streams | 2 to 14 |
+| `brainflow_synthetic` | BrainFlow's synthetic board | BrainFlow | 16 |
+| `brainflow_muse2`, `brainflow_muse_s`, `brainflow_muse_s_athena` | Muse | BrainFlow | TP9, AF7, AF8, TP10 |
+| `brainflow_ganglion` | OpenBCI Ganglion | BrainFlow | 4 |
+| `brainflow_galea` | OpenBCI Galea | BrainFlow | 10 EEG |
+| `brainflow_unicorn` | g.tec Unicorn | BrainFlow | 8 |
+| `brainflow_crown`, `brainflow_notion1`, `brainflow_notion2` | Neurosity | BrainFlow | 8 |
+| `brainflow_brainbit` | BrainBit | BrainFlow | T3, T4, O1, O2 |
+| `brainflow_pieeg` | PiEEG | BrainFlow | 8 |
+| `lsl` | Any amplifier streaming EEG on LSL | LSL | from the stream |
+
+Headsets other than Emotiv and the simulators are marked experimental in the setup UI until someone has run them.
+
+**BrainFlow connection.** `BRAINFLOW_SERIAL_PORT` (dongles: Ganglion, Cyton, PiEEG), `BRAINFLOW_MAC_ADDRESS` (Bluetooth, when not found automatically), `BRAINFLOW_IP_ADDRESS` (Wi-Fi boards).
+
+**LSL.** `LSL_PROP` and `LSL_VALUE` pick the stream (default: type `EEG`). Stream one EEG-only stream with 10-20 channel labels: the metrics find their sites from the labels (see [metrics.md](/metrics)).
+
+**Montage and metrics.** Each metric reads given scalp sites. A headset without them gets no value for that metric (logged once), and the others run. A 4-channel band gives few metrics; 8 channels over frontal, central and parietal sites give all of them.
+
+## Heart
+
+| `PPG_DEVICE` | Sensor | What it sends |
+|---|---|---|
+| `fake` | Simulated PPG | waveform |
+| `emotibit` | EmotiBit | PPG waveform; beats are detected in it |
+| `polar_h10` | Polar H10 chest strap (Bluetooth LE) | RR intervals, no waveform. `POLAR_ADDRESS` optional |
+
+For HRV, a chest strap is the reliable choice: its RR intervals come from the ECG. Beats detected in a wrist or finger PPG at 25 Hz are 40 ms apart at best.
+
+## Adding a headset
+
+- **BrainFlow board**: its name in `_BOARDS` and its channel names in `CHANNEL_NAMES` (`nodes/eeg/brainflow_source.py`, from `BoardShim.get_board_descr`), a graph `graphs/sources/eeg/brainflow_<name>.yaml` copied from an existing one, and an entry in `HEADSETS` in both `scripts/setup_ui.py` and `ui/settings/assets/js/app.js`. `tests/test_headsets.py` checks the pieces agree.
+- **Anything with an LSL connector**: nothing to add, use `EEG_DEVICE=lsl`.

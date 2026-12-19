@@ -1,0 +1,27 @@
+---
+title: "Prometheus BCI"
+description: "An open platform for multimodal, non-invasive brain-computer interfaces, built on Timeflux"
+---
+
+Prometheus BCI collects EEG, heart and camera signals, computes metrics from them in real time, and turns mental commands and facial expressions into actions. Its first interface let Nathalie Labregere, then Pierre Landerretche, carry the Olympic flame in 2024 with an exoskeleton arm they controlled themselves.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Install it and run it with simulated signals, no hardware needed.
+  </Card>
+  <Card title="Devices" icon="headset" href="/devices">
+    Emotiv, Muse, OpenBCI, g.tec, Neurosity, any LSL amplifier, Polar H10.
+  </Card>
+  <Card title="Metrics" icon="chart-line" href="/metrics">
+    What is computed, from which formula of the literature, and its limits.
+  </Card>
+  <Card title="Ethics and citation" icon="scale-balanced" href="/ethics">
+    What the platform must never be used for, and how to cite it.
+  </Card>
+</CardGroup>
+
+## How it works
+
+Signals enter through a source graph (one per device), are filtered, and are published on topics. Metric graphs, classifiers and the web interfaces subscribe to those topics. Everything is a [Timeflux](https://timeflux.io) graph described in YAML: `app.yaml` picks the graphs from the `.env` settings.
+
+The code is on [GitHub](https://github.com/inclusive-brains/prometheus-bci).

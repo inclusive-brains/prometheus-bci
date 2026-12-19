@@ -428,6 +428,12 @@ prometheus-bci/
 └── logs/                   # Application logs
 ```
 
+## Documentation
+
+The documentation is a [Mintlify](https://mintlify.com) site in [`doc/`](doc/): quickstart, [devices](doc/devices.mdx), [metrics](doc/metrics.mdx) (formulas, references and limits) and ethics. Preview it with `cd doc && npx mint dev`. To publish it, connect the repository in the Mintlify dashboard with `doc` as the documentation directory.
+
+---
+
 ## Known Issues
 
 ### `RuntimeError: Set changed size during iteration` (timeflux_ui)
