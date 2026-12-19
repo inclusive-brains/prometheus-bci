@@ -42,12 +42,27 @@ SCHEMA = [
         "fields": [
             {"key": "PPG_DEVICE", "label": "PPG Device", "type": "select", "default": "fake",
              "description": "Photoplethysmography sensor",
-             "options": ["fake", "emotibit"]},
+             "options": ["fake", "emotibit", "polar_h10"]},
             {"key": "ECG", "label": "ECG Serial Port", "type": "text", "default": "",
              "description": "BITalino serial port (leave empty to disable)",
              "placeholder": "/dev/tty.BITalino-XX-XX"},
             {"key": "CAMERA_ENABLE", "label": "Camera", "type": "bool", "default": "false",
              "description": "Enable facial expression detection via camera"},
+            {"key": "POLAR_ADDRESS", "label": "Polar H10 Address", "type": "text", "default": "",
+             "description": "Bluetooth address of the Polar H10 (leave empty to use the first one found)",
+             "placeholder": "A0:9E:1A:XX:XX:XX"},
+            {"key": "LSL_PROP", "label": "LSL Stream By", "type": "select", "default": "type",
+             "description": "With the LSL headset: find the EEG stream by its type, name or source id",
+             "options": ["type", "name", "source_id"]},
+            {"key": "LSL_VALUE", "label": "LSL Stream", "type": "text", "default": "EEG",
+             "description": "With the LSL headset: the stream's type, name or source id"},
+            {"key": "BRAINFLOW_SERIAL_PORT", "label": "BrainFlow Serial Port", "type": "text", "default": "",
+             "description": "BrainFlow headsets on a serial dongle (Ganglion, Cyton, PiEEG)",
+             "placeholder": "/dev/ttyUSB0"},
+            {"key": "BRAINFLOW_MAC_ADDRESS", "label": "BrainFlow MAC Address", "type": "text", "default": "",
+             "description": "BrainFlow Bluetooth headsets, when not found automatically"},
+            {"key": "BRAINFLOW_IP_ADDRESS", "label": "BrainFlow IP Address", "type": "text", "default": "",
+             "description": "BrainFlow Wi-Fi headsets (Galea, Cyton or Ganglion Wi-Fi)"},
         ],
     },
     {
@@ -249,6 +264,83 @@ HEADSETS = [
         "tag": "Wellness",
         "status": "to_test",
     },
+    {
+        "id": "brainflow_muse_s_athena",
+        "name": "Muse S Athena",
+        "brand": "Muse",
+        "description": "4-channel EEG headband, the Muse S generation with fNIRS (EEG only here)",
+        "channels": "4 ch",
+        "rate": "256 Hz",
+        "color": "#14b8a6",
+        "tag": "Wellness",
+        "status": "to_test",
+    },
+    {
+        "id": "brainflow_notion1",
+        "name": "Notion 1",
+        "brand": "Neurosity",
+        "description": "8-channel EEG headset, first generation",
+        "channels": "8 ch",
+        "rate": "250 Hz",
+        "color": "#d946ef",
+        "tag": "Wellness",
+        "status": "to_test",
+    },
+    {
+        "id": "brainflow_notion2",
+        "name": "Notion 2",
+        "brand": "Neurosity",
+        "description": "8-channel EEG headset, second generation",
+        "channels": "8 ch",
+        "rate": "250 Hz",
+        "color": "#c026d3",
+        "tag": "Wellness",
+        "status": "to_test",
+    },
+    {
+        "id": "brainflow_brainbit",
+        "name": "BrainBit",
+        "brand": "BrainBit",
+        "description": "4-channel dry-electrode headband (T3, T4, O1, O2)",
+        "channels": "4 ch",
+        "rate": "250 Hz",
+        "color": "#0ea5e9",
+        "tag": "Wellness",
+        "status": "to_test",
+    },
+    {
+        "id": "brainflow_galea",
+        "name": "Galea",
+        "brand": "OpenBCI",
+        "description": "Headset with 10 EEG channels and EMG, EOG, PPG sensors",
+        "channels": "10 ch",
+        "rate": "250 Hz",
+        "color": "#2563eb",
+        "tag": "Research",
+        "status": "to_test",
+    },
+    {
+        "id": "brainflow_pieeg",
+        "name": "PiEEG",
+        "brand": "PiEEG",
+        "description": "8-channel EEG shield for Raspberry Pi",
+        "channels": "8 ch",
+        "rate": "250 Hz",
+        "color": "#ef4444",
+        "tag": "Research",
+        "status": "to_test",
+    },
+    {
+        "id": "lsl",
+        "name": "Any LSL stream",
+        "brand": "Lab Streaming Layer",
+        "description": "Brain Products, g.tec, ANT Neuro, Mentalab, Neuroelectrics... any amplifier streaming EEG on LSL",
+        "channels": "Any",
+        "rate": "Any",
+        "color": "#94a3b8",
+        "tag": "Research",
+        "status": "to_test",
+    },
 ]
 
 
@@ -268,6 +360,11 @@ def parse_env(path: Path) -> dict:
 
 # Ids written by earlier versions, which named no graph file (graphs/sources/eeg/<id>.yaml).
 LEGACY_HEADSET_IDS = {"emotiv_epochX": "emotiv_epoch_x", "emotiv_epoch+": "emotiv_epoch_plus"}
+
+
+# Text values go into graphs as quoted YAML strings, through Jinja, and .env
+# comments start with #: none of these may appear in them.
+TEXT_FORBIDDEN = "\"'{}#\\"
 
 
 def _fields() -> dict:
@@ -313,6 +410,8 @@ def validate_values(values) -> list:
             errors.append(f"{key}: expected true or false")
         elif kind == "number" and not re.fullmatch(r"\d+(\.\d+)?", text):
             errors.append(f"{key}: expected a positive number")
+        elif kind == "text" and any(c in text for c in TEXT_FORBIDDEN):
+            errors.append(f"{key}: {TEXT_FORBIDDEN} are not allowed")
     return errors
 
 
@@ -333,7 +432,7 @@ def write_env(path: Path, values: dict):
         # Insert EEG_DEVICE at top of first section (Devices)
         if si == 0:
             eeg = values.get("EEG_DEVICE", "dummy")
-            eeg_pad = " " * max(0, 36 - len("EEG_DEVICE") - len(eeg))
+            eeg_pad = " " * max(1, 36 - len("EEG_DEVICE") - len(eeg))
             lines.append(f"EEG_DEVICE={eeg}{eeg_pad}# Electroencephalography headset")
         for field in section["fields"]:
             key = field["key"]
@@ -343,7 +442,8 @@ def write_env(path: Path, values: dict):
                 # Write as commented-out
                 lines.append(f"#{key}={' ' * max(0, 36 - len(key))}# {desc}")
             else:
-                pad_val = " " * max(0, 36 - len(key) - len(str(val)))
+                # at least one space: dotenv keeps a "#" glued to the value in the value
+                pad_val = " " * max(1, 36 - len(key) - len(str(val)))
                 lines.append(f"{key}={val}{pad_val}# {desc}")
     lines.append("")
     path.write_text("\n".join(lines) + "\n")
@@ -1049,6 +1149,13 @@ const HEADSET_SVGS = {{
     brainflow_crown: '<svg viewBox="0 0 24 24"><path d="M3 18L5 8l4 4 3-6 3 6 4-4 2 10z"/><circle cx="8" cy="14" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="16" cy="14" r="1"/></svg>',
 
 }};
+HEADSET_SVGS.brainflow_muse_s_athena = HEADSET_SVGS.brainflow_muse_s;
+HEADSET_SVGS.brainflow_notion1 = HEADSET_SVGS.brainflow_crown;
+HEADSET_SVGS.brainflow_notion2 = HEADSET_SVGS.brainflow_crown;
+HEADSET_SVGS.brainflow_brainbit = HEADSET_SVGS.brainflow_muse2;
+HEADSET_SVGS.brainflow_galea = HEADSET_SVGS.brainflow_unicorn;
+HEADSET_SVGS.brainflow_pieeg = HEADSET_SVGS.brainflow_ganglion;
+HEADSET_SVGS.lsl = HEADSET_SVGS.brainflow_synthetic;
 
 function buildCard(h, i, experimental) {{
     const card = document.createElement('div');

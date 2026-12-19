@@ -24,9 +24,23 @@ graphs:
         class: Pub
         params:
           topic: facial_emotions
+      - id: baseline_facial
+        module: nodes.metrics.baseline
+        class: BaselineNormalize
+        params:
+          columns: [attention, vigilance, stress]
+      - id: sub_events
+        module: timeflux.nodes.zmq
+        class: Sub
+        params:
+          topics: [events]
     edges:
       - source: camera
+        target: baseline_facial
+      - source: baseline_facial
         target: publish_facial_expressions
+      - source: sub_events:events
+        target: baseline_facial:events
       - source: blendshapes
         target: publish_blendshapes
       - source: emotions

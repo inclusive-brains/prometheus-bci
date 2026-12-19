@@ -19,5 +19,5 @@ jobs:
         with:
           python-version: "3.10"
       # Timeflux and NeuroKit2 are mocked in tests/conftest.py: the suite needs no hardware.
-      - run: pip install pytest numpy pandas scipy scikit-learn mne
+      - run: pip install pytest numpy pandas scipy scikit-learn mne pyyaml
       - run: python -m pytest tests -q

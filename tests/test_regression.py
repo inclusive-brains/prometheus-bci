@@ -137,19 +137,17 @@ class TestSchemaRegression:
         expected = {"dummy", "emotiv_insight", "emotiv_epoch_x", "emotiv_epoch_plus",
                     "emotiv_mn8", "emotiv_mw20",
                     "brainflow_synthetic", "brainflow_muse2", "brainflow_muse_s",
-                    "brainflow_ganglion", "brainflow_unicorn", "brainflow_crown"}
+                    "brainflow_ganglion", "brainflow_unicorn", "brainflow_crown",
+                    "brainflow_muse_s_athena", "brainflow_notion1", "brainflow_notion2",
+                    "brainflow_brainbit", "brainflow_galea", "brainflow_pieeg", "lsl"}
         assert ids == expected
 
     def test_headset_ids_name_their_graph(self):
-        """app.yaml loads graphs/sources/eeg/<EEG_DEVICE>.yaml: each id must name a file.
-
-        Unicorn and Crown are listed in the UI but have no graph yet; the setup
-        UI refuses to save them. Remove them from this set once their graph exists.
-        """
+        """app.yaml loads graphs/sources/eeg/<EEG_DEVICE>.yaml: each id must name a file."""
         from pathlib import Path
         graphs = Path(__file__).parent.parent / "graphs" / "sources" / "eeg"
         without_graph = {h["id"] for h in HEADSETS if not (graphs / f"{h['id']}.yaml").is_file()}
-        assert without_graph == {"brainflow_unicorn", "brainflow_crown"}
+        assert without_graph == set()
 
     def test_critical_schema_keys_exist(self):
         """These env keys must remain in the schema."""

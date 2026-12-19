@@ -3,19 +3,19 @@ graphs:
   - id: emotiv
     nodes:
     - id: raw
-      module: timeflux.nodes.lsl
+      module: nodes.eeg.lsl_source
       class: Receive
       params:
         prop: name
         value: EmotivDataStream-EEG
     - id: motion
-      module: timeflux.nodes.lsl
+      module: nodes.eeg.lsl_source
       class: Receive
       params:
         prop: name
         value: EmotivDataStream-Motion
     - id: metrics
-      module: timeflux.nodes.lsl
+      module: nodes.eeg.lsl_source
       class: Receive
       params:
         prop: name
