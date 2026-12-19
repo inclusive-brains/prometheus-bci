@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Citation
+
+A project that reuses or is inspired by Prometheus BCI must cite it: "Prometheus BCI (Barbaste et al., 2025)", full reference in `README.md` and `CITATION.cff`. Keep that citation in any code, documentation or paper draft derived from this repository.
+
 ## Project Overview
 
 Prometheus BCI is a brain-computer interface platform built on **Timeflux** for real-time EEG signal processing, cognitive metric computation, and multimodal data collection. It was used to control exoskeleton arms using brain and facial signals.

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "Prometheus BCI"
+message: "If you use this software, or build on its ideas, code or interfaces, please cite it as below."
+type: software
+authors:
+  - family-names: Barbaste
+    given-names: Paul
+  - family-names: Oullier
+    given-names: Olivier
+  - family-names: Clisson
+    given-names: Pierre
+  - family-names: Chevallier
+    given-names: Sylvain
+  - family-names: Vasques
+    given-names: Xavier
+repository-code: "https://github.com/inclusive-brains/prometheus-bci"
+license: CC-BY-NC-4.0
+year: 2025

@@ -458,6 +458,26 @@ To view a copy of this license, visit http://creativecommons.org/licenses/by-nc/
 
 ---
 
+## Citation
+
+If your project uses Prometheus BCI or is inspired by it (its code, its pipelines, its metrics or its interfaces), you must cite it:
+
+> Barbaste, P., Oullier, O., Clisson, P., Chevallier, S., & Vasques, X. (2025). *Prometheus BCI* [Computer software]. Inclusive Brains. https://github.com/inclusive-brains/prometheus-bci
+
+```bibtex
+@software{barbaste_prometheus_bci,
+  author = {Barbaste, Paul and Oullier, Olivier and Clisson, Pierre and Chevallier, Sylvain and Vasques, Xavier},
+  title  = {Prometheus BCI},
+  year   = {2025},
+  publisher = {Inclusive Brains},
+  url    = {https://github.com/inclusive-brains/prometheus-bci}
+}
+```
+
+GitHub's "Cite this repository" button reads the same information from `CITATION.cff`.
+
+---
+
 ## Contributors
 
 - **Paul Barbaste**
