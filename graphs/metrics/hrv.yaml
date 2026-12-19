@@ -74,6 +74,23 @@ graphs:
         class: Pub
         params:
             topic: hrv_data
+      - id: baseline_stress
+        module: nodes.metrics.baseline
+        class: BaselineNormalize
+      - id: sub_events
+        module: timeflux.nodes.zmq
+        class: Sub
+        params:
+          topics: [events]
+      - id: baseline_attention
+        module: nodes.metrics.baseline
+        class: BaselineNormalize
+      - id: baseline_cognitive_load
+        module: nodes.metrics.baseline
+        class: BaselineNormalize
+      - id: baseline_arousal
+        module: nodes.metrics.baseline
+        class: BaselineNormalize
     edges:
       - source: sub_peaks:heart_peaks
         target: rolling
@@ -86,17 +103,33 @@ graphs:
       - source: select_column
         target: stress_metric
       - source: stress_metric
+        target: baseline_stress
+      - source: baseline_stress
         target: pub_stress_metric
+      - source: sub_events:events
+        target: baseline_stress:events
       - source: select_column
         target: attention_metric
       - source: attention_metric
+        target: baseline_attention
+      - source: baseline_attention
         target: pub_attention_metric
+      - source: sub_events:events
+        target: baseline_attention:events
       - source: select_column
         target: cognitive_load_metric
       - source: cognitive_load_metric
+        target: baseline_cognitive_load
+      - source: baseline_cognitive_load
         target: pub_cognitive_load_metric
+      - source: sub_events:events
+        target: baseline_cognitive_load:events
       - source: select_column
         target: arousal_metric
       - source: arousal_metric
+        target: baseline_arousal
+      - source: baseline_arousal
         target: pub_arousal_metric
+      - source: sub_events:events
+        target: baseline_arousal:events
     rate: 1

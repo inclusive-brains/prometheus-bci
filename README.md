@@ -333,7 +333,7 @@ Our solution: shared UI files live in `ui/common/` (the single source of truth) 
 
 A typical session begins with a calibration phase:
 
-- **Baseline:** Records a resting-state baseline for reference (optional).
+- **Baseline:** Records a resting-state baseline (optional, `BASELINE_ENABLE`). Once recorded, the EEG, HRV and camera metrics are expressed against it: 50% is the person's resting level, 84% one standard deviation above it. Without a baseline they keep their fixed ranges.
 - **Motor imagery:** With an Emotiv Epoch X headset (14 channels), 100 to 120 repetitions per class are needed.
 - **Blinks:** Around 10-15 blinks followed by a rest period are sufficient for accurate classification.
 

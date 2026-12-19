@@ -39,8 +39,9 @@ graphs:
       module: nodes.eeg.ratio
       class: Ratio
       params:
-        a: ["[A-Z]*[0-9]", [8, 12]]
-        b: ["[A-Z]*[0-9]", [13, 30]]
+        # beta over alpha: rises with arousal (alpha dominates at relaxed rest)
+        a: ["[A-Z]*[0-9]", [13, 30]]
+        b: ["[A-Z]*[0-9]", [8, 12]]
         metric: eeg_arousal
     - id: event_to_signal_cog_load
       module: timeflux.nodes.events
@@ -94,6 +95,23 @@ graphs:
       class: Pub
       params:
         topic: raw
+    - id: baseline_cognitive_load
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
+    - id: sub_events
+      module: timeflux.nodes.zmq
+      class: Sub
+      params:
+        topics: [events]
+    - id: baseline_attention
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
+    - id: baseline_stress
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
+    - id: baseline_arousal
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
     edges:
       - source: sub_eeg:eeg_filtered
         target: window
@@ -102,25 +120,41 @@ graphs:
       - source: cognitiveload
         target: event_to_signal_cog_load
       - source: event_to_signal_cog_load
+        target: baseline_cognitive_load
+      - source: baseline_cognitive_load
         target: pub_cognitiveload
+      - source: sub_events:events
+        target: baseline_cognitive_load:events
       - source: window
         target: attention
       - source: attention
         target: event_to_signal_attention
       - source: event_to_signal_attention
+        target: baseline_attention
+      - source: baseline_attention
         target: pub_attention
+      - source: sub_events:events
+        target: baseline_attention:events
       - source: window
         target: stress
       - source: stress
         target: event_to_signal_stress
       - source: event_to_signal_stress
+        target: baseline_stress
+      - source: baseline_stress
         target: pub_stress
+      - source: sub_events:events
+        target: baseline_stress:events
       - source: window
         target: arousal
       - source: arousal
         target: event_to_signal_arousal
       - source: event_to_signal_arousal
+        target: baseline_arousal
+      - source: baseline_arousal
         target: pub_arousal
+      - source: sub_events:events
+        target: baseline_arousal:events
     rate: 10
 
 # Fake EEG Data + Metric calculation graph
@@ -197,6 +231,20 @@ graphs:
       class: Pub
       params:
         topic: eeg_motor_gamma_alpha
+    - id: baseline_motor_mu_theta
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
+    - id: sub_events
+      module: timeflux.nodes.zmq
+      class: Sub
+      params:
+        topics: [events]
+    - id: baseline_motor_low_beta_alpha
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
+    - id: baseline_motor_gamma_alpha
+      module: nodes.metrics.baseline
+      class: BaselineNormalize
     edges:
       - source: sub_eeg:eeg_filtered
         target: window
@@ -205,17 +253,29 @@ graphs:
       - source: eeg_motor_mu_theta
         target: event_to_signal_eeg_motor_mu_theta
       - source: event_to_signal_eeg_motor_mu_theta
+        target: baseline_motor_mu_theta
+      - source: baseline_motor_mu_theta
         target: pub_eeg_motor_mu_theta
+      - source: sub_events:events
+        target: baseline_motor_mu_theta:events
       - source: window
         target: eeg_motor_low_beta_alpha
       - source: eeg_motor_low_beta_alpha
         target: event_to_signal_eeg_motor_low_beta_alpha
       - source: event_to_signal_eeg_motor_low_beta_alpha
+        target: baseline_motor_low_beta_alpha
+      - source: baseline_motor_low_beta_alpha
         target: pub_eeg_motor_low_beta_alpha
+      - source: sub_events:events
+        target: baseline_motor_low_beta_alpha:events
       - source: window
         target: eeg_motor_gamma_alpha
       - source: eeg_motor_gamma_alpha
         target: event_to_signal_eeg_motor_gamma_alpha
       - source: event_to_signal_eeg_motor_gamma_alpha
+        target: baseline_motor_gamma_alpha
+      - source: baseline_motor_gamma_alpha
         target: pub_eeg_motor_gamma_alpha
+      - source: sub_events:events
+        target: baseline_motor_gamma_alpha:events
     rate: 10

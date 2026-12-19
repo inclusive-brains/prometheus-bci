@@ -128,6 +128,7 @@ Vanilla JS frontends served by Timeflux UI (port 8002). Communication via WebSoc
   - A headset `id` is the name of its graph file: `app.yaml` loads `graphs/sources/eeg/<EEG_DEVICE>.yaml`. `test_headset_ids_name_their_graph` holds the two together.
   - `HEADSETS` and `SCHEMA` have a copy in `ui/settings/assets/js/app.js` (the Timeflux settings page): change both, `tests/test_headsets.py` compares them.
 - `nodes/eeg/brainflow_source.py` — BrainFlow boards (`_BOARDS`, `CHANNEL_NAMES`); its docstring says how to add one. `graphs/sources/eeg/lsl.yaml` reads any LSL EEG stream.
+- `nodes/metrics/baseline.py` — `BaselineNormalize`, between each metric and its publisher: values against the resting baseline (`baseline_begins` / `baseline_ends` events), unchanged until one is recorded. `nodes/vision/multimodal_metric.py` combines sources with their weights whatever their rates.
 - `nodes/physio/polar.py` — Polar H10 over Bluetooth LE (bleak); it publishes `heart_peaks`, like `graphs/metrics/ppg.yaml` does from the PPG waveform. `graphs/metrics/hrv.yaml` computes the HRV metrics from that topic.
 - `scripts/tribe_export.py` — TRIBE v2 predictions to per-region JSON for Brain3D. Regions come from the Desikan-Killiany atlas (`REGION_LABELS`), never from vertex index ranges.
 - `ui/common/assets/js/timeflux.js` — WebSocket client library shared across all UIs
