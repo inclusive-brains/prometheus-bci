@@ -13,3 +13,4 @@ filterpy>=1.4.5
 pyautogui>=0.9.54
 deepface>=0.0.93
 brainflow>=5.0.0
+bleak>=0.22
