@@ -41,7 +41,11 @@ sys.modules["filterpy"] = MagicMock()
 sys.modules["filterpy.kalman"] = MagicMock()
 
 # Mock mediapipe
-sys.modules["mediapipe"] = MagicMock()
+mediapipe_mock = MagicMock()
+sys.modules["mediapipe"] = mediapipe_mock
+sys.modules["mediapipe.tasks"] = mediapipe_mock.tasks
+sys.modules["mediapipe.tasks.python"] = mediapipe_mock.tasks.python
+sys.modules["mediapipe.tasks.python.vision"] = mediapipe_mock.tasks.python.vision
 
 # Mock deepface
 sys.modules["deepface"] = MagicMock()

@@ -252,3 +252,24 @@ class TestOriginAllowed:
         assert not origin_allowed("https://example.com")
         assert not origin_allowed("http://localhost:8002.example.com")
         assert not origin_allowed("null")
+
+
+class TestListenAddress:
+
+    def _host(self, monkeypatch, value):
+        import importlib
+        import scripts.setup_ui as setup_ui
+        if value is None:
+            monkeypatch.delenv("SETUP_UI_HOST", raising=False)
+        else:
+            monkeypatch.setenv("SETUP_UI_HOST", value)
+        host = importlib.reload(setup_ui).HOST
+        monkeypatch.delenv("SETUP_UI_HOST", raising=False)
+        importlib.reload(setup_ui)
+        return host
+
+    def test_loopback_by_default(self, monkeypatch):
+        assert self._host(monkeypatch, None) == "127.0.0.1"
+
+    def test_container_override(self, monkeypatch):
+        assert self._host(monkeypatch, "0.0.0.0") == "0.0.0.0"

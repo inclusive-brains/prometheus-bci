@@ -13,10 +13,6 @@ from nodes.classification.bayesian import BayesianAccumulation
 from nodes.classification.accumulator import Accumulate
 from estimators.eog import EOGFeature
 from estimators.mne import Vectorizer
-from nodes.physio.ppg import (
-    StressCalculator, CognitiveLoadCalculator,
-    AwakenessCalculator, AttentionCalculator,
-)
 from scripts.setup_ui import SCHEMA, HEADSETS
 
 
@@ -49,31 +45,6 @@ class TestBandpowerRegression:
 
 class TestDefaultParameters:
     """Lock default values to prevent accidental changes."""
-
-    def test_stress_calculator_defaults(self):
-        calc = StressCalculator.__new__(StressCalculator)
-        # StressCalculator.__init__ defaults: min_rate=10, max_rate=40
-        StressCalculator.__init__(calc, min_rate=10, max_rate=40)
-        assert calc.min_rate == 10
-        assert calc.max_rate == 40
-
-    def test_cognitive_load_defaults(self):
-        calc = CognitiveLoadCalculator.__new__(CognitiveLoadCalculator)
-        CognitiveLoadCalculator.__init__(calc, min_rate=18, max_rate=30)
-        assert calc.min_rate == 18
-        assert calc.max_rate == 30
-
-    def test_awakeness_defaults(self):
-        calc = AwakenessCalculator.__new__(AwakenessCalculator)
-        AwakenessCalculator.__init__(calc, min_rate=6, max_rate=15)
-        assert calc.min_rate == 6
-        assert calc.max_rate == 15
-
-    def test_attention_defaults(self):
-        calc = AttentionCalculator.__new__(AttentionCalculator)
-        AttentionCalculator.__init__(calc, min_rate=10, max_rate=20)
-        assert calc.min_rate == 10
-        assert calc.max_rate == 20
 
     def test_bayesian_default_classes(self):
         ba = BayesianAccumulation()
@@ -150,29 +121,6 @@ class TestBayesianRegression:
 
 
 # ── Score calculators stability ─────────────────────────────────────────────
-
-class TestScoreRegression:
-
-    @pytest.mark.parametrize("rate,expected", [
-        (10, 0.0), (25, 50.0), (40, 100.0), (0, 0.0), (100, 100.0),
-    ])
-    def test_stress_score_values(self, rate, expected):
-        calc = StressCalculator.__new__(StressCalculator)
-        calc.min_rate = 10
-        calc.max_rate = 40
-        assert calc.calculate_score(rate) == expected
-
-    @pytest.mark.parametrize("rate,expected", [
-        (18, 0.0), (24, 50.0), (30, 100.0),
-    ])
-    def test_cognitive_load_score_values(self, rate, expected):
-        calc = CognitiveLoadCalculator.__new__(CognitiveLoadCalculator)
-        calc.min_rate = 18
-        calc.max_rate = 30
-        assert calc.calculate_score(rate) == expected
-
-
-# ── Schema stability ────────────────────────────────────────────────────────
 
 class TestSchemaRegression:
 

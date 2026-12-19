@@ -53,7 +53,7 @@ class TestArousalMetricWeights:
 
     def test_all_min_values_gives_max_metric(self):
         """When all HRV values are at their minimum, the inverted normalization gives 1.0 each."""
-        # Arousal: MeanNN min=50, RMSSD min=20, SDSD min=20
+        # Arousal: MeanNN min=600 ms, RMSSD min=20, SDSD min=20
         weights = {'HRV_MeanNN': 0.33, 'HRV_RMSSD': 0.33, 'HRV_SDSD': 0.34}
         # At min values, all normalized = 1.0
         result = sum(w * 1.0 for w in weights.values())

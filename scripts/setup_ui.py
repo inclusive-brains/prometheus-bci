@@ -6,6 +6,7 @@ No external dependencies — uses only Python stdlib.
 
 import http.server
 import json
+import os
 import re
 import socketserver
 import sys
@@ -16,8 +17,10 @@ from urllib.parse import parse_qs
 
 PORT = 8888
 # Listen on the loopback interface only: the setup server rewrites .env and
-# must not be reachable from other machines on the network.
-HOST = "127.0.0.1"
+# must not be reachable from other machines on the network. In a container,
+# docker-compose sets SETUP_UI_HOST=0.0.0.0 and publishes the port on the
+# host's 127.0.0.1 only.
+HOST = os.environ.get("SETUP_UI_HOST", "127.0.0.1")
 ENV_PATH = Path(__file__).parent.parent / ".env"
 EEG_GRAPHS = Path(__file__).parent.parent / "graphs" / "sources" / "eeg"
 TIMEFLUX_PORT = 8002
