@@ -223,8 +223,11 @@ make config
 
 | Setting             | Description                                                                                           | Default        |
 |---------------------|-------------------------------------------------------------------------------------------------------|---------------|
-| EEG_DEVICE          | EEG headset: dummy (random data), emotiv_insight, emotiv_epoch_x, emotiv_epoch_plus, emotiv_mn8, emotiv_mw20, brainflow_synthetic, brainflow_muse2, brainflow_muse_s, brainflow_ganglion | dummy         |
-| PPG_DEVICE          | PPG device: fake (random data), emotibit                                                              | fake          |
+| EEG_DEVICE          | EEG headset: dummy (random data), emotiv_*, brainflow_* (see Supported Devices), lsl (any LSL stream) | dummy         |
+| PPG_DEVICE          | Heart sensor: fake (random data), emotibit, polar_h10 (chest strap, RR intervals over Bluetooth) | fake          |
+| POLAR_ADDRESS       | Bluetooth address of the Polar H10 (empty: the first one found)                                       | *(empty)*     |
+| LSL_PROP, LSL_VALUE | With `EEG_DEVICE=lsl`: the stream's property and value                                                 | type, EEG     |
+| BRAINFLOW_SERIAL_PORT, BRAINFLOW_MAC_ADDRESS, BRAINFLOW_IP_ADDRESS | Connection of a BrainFlow headset, when it needs one (serial dongle, Bluetooth address, Wi-Fi) | *(empty)* |
 | ECG                 | BITalino serial port (leave empty to disable)                                                         | *(disabled)*  |
 | CAMERA_ENABLE       | Enable or disable camera facial expression detection                                                  | false         |
 
@@ -270,12 +273,16 @@ This application is hardware-agnostic, as long as the EEG system provides high-q
 
 | Type   | Devices |
 |--------|---------|
-| EEG    | Emotiv Insight, Emotiv Epoch X, Emotiv Epoch+, Emotiv MN8, OpenBCI, ConsciousLabs |
-| PPG    | EmotiBit |
+| EEG, Emotiv (via EmotivPRO's LSL) | Insight, Epoc X, Epoc+, MN8, MW20 |
+| EEG, BrainFlow | Muse 2, Muse S, Muse S Athena, OpenBCI Ganglion and Galea, BrainBit, g.tec Unicorn, Neurosity Notion 1 and 2, Neurosity Crown, PiEEG |
+| EEG, any LSL stream (`EEG_DEVICE=lsl`) | Brain Products, g.tec, ANT Neuro, Mentalab, Neuroelectrics, Wearable Sensing, OpenBCI GUI, Muse via BlueMuse or Mind Monitor... |
+| Heart | EmotiBit (PPG), Polar H10 (RR intervals) |
 | ECG    | BITalino |
 | Camera | Any webcam (via MediaPipe + DeepFace) |
 
-Generic LSL devices can be added easily.
+BrainFlow and LSL headsets other than Emotiv are listed as experimental in the setup UI until someone runs them. An EEG metric needs channels at the sites it reads (frontal, parietal, occipital...): with a headset that has none there, that metric is turned off and logged, and the others run.
+
+Adding a BrainFlow headset: see the top of `nodes/eeg/brainflow_source.py`. A board whose electrode positions BrainFlow does not know (Mentalab Explore, ANT Neuro eego, FreeEEG128) is better read through LSL, whose stream carries its channel labels.
 
 A random data graph is also available to test the interface without a real EEG device.
 
@@ -457,3 +464,4 @@ To view a copy of this license, visit http://creativecommons.org/licenses/by-nc/
 - **Olivier Oullier**
 - **Pierre Clisson**
 - **Sylvain Chevallier**
+- **Xavier Vasques**

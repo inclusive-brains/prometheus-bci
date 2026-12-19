@@ -211,9 +211,11 @@ class TestValidateValues:
         values["EEG_DEVICE"] = "../../graphs/output/osc"
         assert any("EEG_DEVICE" in e for e in validate_values(values))
 
-    def test_rejects_headset_without_graph(self):
+    def test_rejects_headset_without_graph(self, monkeypatch):
+        import scripts.setup_ui as setup_ui
+        monkeypatch.setattr(setup_ui, "HEADSETS", HEADSETS + [{"id": "brainflow_not_yet"}])
         values = _defaults()
-        values["EEG_DEVICE"] = "brainflow_unicorn"
+        values["EEG_DEVICE"] = "brainflow_not_yet"
         assert any("no graph" in e for e in validate_values(values))
 
     def test_accepts_every_headset_with_a_graph(self):

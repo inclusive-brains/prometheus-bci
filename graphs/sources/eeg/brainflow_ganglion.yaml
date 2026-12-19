@@ -8,6 +8,10 @@ graphs:
       class: BrainFlowSource
       params:
         device: ganglion
+        # Optional, from .env: the port, address or IP the board needs (see BrainFlow's docs)
+        serial_port: "{{ BRAINFLOW_SERIAL_PORT }}"
+        mac_address: "{{ BRAINFLOW_MAC_ADDRESS }}"
+        ip_address: "{{ BRAINFLOW_IP_ADDRESS }}"
         serial_port: ""
     - id: select
       module: timeflux.nodes.query

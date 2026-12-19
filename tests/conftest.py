@@ -75,6 +75,9 @@ class FakeBoardIds:
     NOTION_1_BOARD = 13
     NOTION_2_BOARD = 14
     CROWN_BOARD = 23
+    GALEA_BOARD = 3
+    PIEEG_BOARD = 56
+    MUSE_S_ATHENA_BOARD = 67
     FREEEEG32_BOARD = 17
 
 brainflow_mock.board_shim.BoardIds = FakeBoardIds

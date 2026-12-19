@@ -1,0 +1,21 @@
+graphs:
+
+  # Polar H10 chest strap over Bluetooth LE: one row per heartbeat, from the
+  # strap's own RR intervals (no PPG waveform, so no ppg_filtered topic).
+  # graphs/metrics/hrv.yaml computes the HRV metrics from heart_peaks.
+  - id: Polar
+    nodes:
+      - id: polar
+        module: nodes.physio.polar
+        class: PolarH10
+        params:
+          address: "{{ POLAR_ADDRESS }}"
+      - id: pub_peaks
+        module: timeflux.nodes.zmq
+        class: Pub
+        params:
+          topic: heart_peaks
+    edges:
+      - source: polar
+        target: pub_peaks
+    rate: 10
