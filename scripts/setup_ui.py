@@ -432,7 +432,7 @@ def write_env(path: Path, values: dict):
         # Insert EEG_DEVICE at top of first section (Devices)
         if si == 0:
             eeg = values.get("EEG_DEVICE", "dummy")
-            eeg_pad = " " * max(0, 36 - len("EEG_DEVICE") - len(eeg))
+            eeg_pad = " " * max(1, 36 - len("EEG_DEVICE") - len(eeg))
             lines.append(f"EEG_DEVICE={eeg}{eeg_pad}# Electroencephalography headset")
         for field in section["fields"]:
             key = field["key"]
@@ -442,7 +442,8 @@ def write_env(path: Path, values: dict):
                 # Write as commented-out
                 lines.append(f"#{key}={' ' * max(0, 36 - len(key))}# {desc}")
             else:
-                pad_val = " " * max(0, 36 - len(key) - len(str(val)))
+                # at least one space: dotenv keeps a "#" glued to the value in the value
+                pad_val = " " * max(1, 36 - len(key) - len(str(val)))
                 lines.append(f"{key}={val}{pad_val}# {desc}")
     lines.append("")
     path.write_text("\n".join(lines) + "\n")

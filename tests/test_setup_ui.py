@@ -275,3 +275,23 @@ class TestListenAddress:
 
     def test_container_override(self, monkeypatch):
         assert self._host(monkeypatch, "0.0.0.0") == "0.0.0.0"
+
+
+class TestCommentsStayComments:
+    """python-dotenv only strips a comment that follows whitespace."""
+
+    def test_written_env_has_a_space_before_each_comment(self, tmp_path):
+        values = {f["key"]: f["default"] for section in SCHEMA for f in section["fields"]}
+        values["EEG_DEVICE"] = "brainflow_muse_s_athena"
+        values["TIMEFLUX_LOG_FILE"] = "./logs/a-rather-long-name-%Y%m%d-%H%M%S.log"
+        path = tmp_path / ".env"
+        write_env(path, values)
+        for line in path.read_text().splitlines():
+            if line and not line.startswith("#") and "#" in line:
+                assert line[line.index("#") - 1] == " ", line
+
+    def test_committed_env_too(self):
+        env = Path(__file__).parent.parent / ".env"
+        for line in env.read_text().splitlines():
+            if line and not line.startswith("#") and "#" in line:
+                assert line[line.index("#") - 1] == " ", line
