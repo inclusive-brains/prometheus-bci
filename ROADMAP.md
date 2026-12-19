@@ -2,9 +2,9 @@
 
 ## Refactoring
 
-### Factor the PPG calculators (`nodes/physio/ppg.py`)
+### Factor the HRV metrics (`nodes/physio/ppg.py`)
 
-`StressCalculator`, `CognitiveLoadCalculator`, `AwakenessCalculator` and `AttentionCalculator` are nearly identical: only `min_rate`, `max_rate` and the output column name change. The same goes for the HRV metrics (`ArousalMetric`, `AttentionMetric`, `CognitiveLoadMetric`, `StressMetric`), which share the same weighted min-max normalization. A configurable base class would remove this duplication.
+`ArousalMetric`, `AttentionMetric`, `CognitiveLoadMetric` and `StressMetric` share the same weighted min-max normalization; only the indices, their ranges and the output column change. A configurable base class would remove this duplication, and keep each range next to its unit.
 
 ### Unify `bandpower()`
 
