@@ -6,9 +6,7 @@ No external dependencies — uses only Python stdlib.
 
 import http.server
 import json
-import os
 import re
-import signal
 import socketserver
 import sys
 import threading
@@ -17,7 +15,19 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 PORT = 8888
+# Listen on the loopback interface only: the setup server rewrites .env and
+# must not be reachable from other machines on the network.
+HOST = "127.0.0.1"
 ENV_PATH = Path(__file__).parent.parent / ".env"
+EEG_GRAPHS = Path(__file__).parent.parent / "graphs" / "sources" / "eeg"
+TIMEFLUX_PORT = 8002
+# Pages allowed to call /save: this setup page and the Timeflux settings page.
+ALLOWED_ORIGINS = {
+    f"http://localhost:{PORT}",
+    f"http://127.0.0.1:{PORT}",
+    f"http://localhost:{TIMEFLUX_PORT}",
+    f"http://127.0.0.1:{TIMEFLUX_PORT}",
+}
 
 # ── .env schema ──────────────────────────────────────────────────────────────
 # Each entry: (key, label, type, default, description, options/extra)
@@ -131,7 +141,7 @@ HEADSETS = [
         "tag": "Wellness",
     },
     {
-        "id": "emotiv_epochX",
+        "id": "emotiv_epoch_x",
         "name": "EPOCH X",
         "brand": "EMOTIV",
         "description": "14-channel high-resolution research-grade headset",
@@ -141,7 +151,7 @@ HEADSETS = [
         "tag": "Research",
     },
     {
-        "id": "emotiv_epoch+",
+        "id": "emotiv_epoch_plus",
         "name": "EPOCH+",
         "brand": "EMOTIV",
         "description": "14-channel wireless headset with saline sensors",
@@ -253,6 +263,61 @@ def parse_env(path: Path) -> dict:
     return values
 
 
+# Ids written by earlier versions, which named no graph file (graphs/sources/eeg/<id>.yaml).
+LEGACY_HEADSET_IDS = {"emotiv_epochX": "emotiv_epoch_x", "emotiv_epoch+": "emotiv_epoch_plus"}
+
+
+def _fields() -> dict:
+    return {field["key"]: field for section in SCHEMA for field in section["fields"]}
+
+
+def validate_values(values) -> list:
+    """Return the reasons `values` cannot be written to .env (empty if valid).
+
+    Values end up in .env and from there in app.yaml (graph paths, numbers,
+    booleans), so each one is checked against its field in SCHEMA. Keys that
+    are not in SCHEMA are ignored, as write_env ignores them.
+    """
+    if not isinstance(values, dict):
+        return ["expected a JSON object"]
+    fields = _fields()
+    errors = []
+    for key, val in values.items():
+        if key != "EEG_DEVICE" and key not in fields:
+            continue
+        if val is None:
+            continue
+        if isinstance(val, bool) or not isinstance(val, (str, int, float)):
+            errors.append(f"{key}: expected a string")
+            continue
+        text = str(val)
+        if any(c in text for c in "\r\n\0"):
+            errors.append(f"{key}: line breaks are not allowed")
+            continue
+        if key == "EEG_DEVICE":
+            if text not in {h["id"] for h in HEADSETS}:
+                errors.append(f"EEG_DEVICE: unknown headset {text!r}")
+            elif not (EEG_GRAPHS / f"{text}.yaml").is_file():
+                errors.append(f"EEG_DEVICE: {text} has no graph yet (graphs/sources/eeg/{text}.yaml)")
+            continue
+        field = fields[key]
+        if text == "":
+            continue
+        kind = field["type"]
+        if kind == "select" and text not in field["options"]:
+            errors.append(f"{key}: expected one of {', '.join(field['options'])}")
+        elif kind == "bool" and text not in ("true", "false"):
+            errors.append(f"{key}: expected true or false")
+        elif kind == "number" and not re.fullmatch(r"\d+(\.\d+)?", text):
+            errors.append(f"{key}: expected a positive number")
+    return errors
+
+
+def origin_allowed(origin) -> bool:
+    """A request without an Origin header comes from this page or a local tool."""
+    return origin is None or origin in ALLOWED_ORIGINS
+
+
 def write_env(path: Path, values: dict):
     """Write .env from schema + values, preserving section comments."""
     lines = []
@@ -287,7 +352,8 @@ def get_html():
     schema_json = json.dumps(SCHEMA)
     env_json = json.dumps(env)
     headsets_json = json.dumps(HEADSETS)
-    current_eeg = env.get("EEG_DEVICE", "dummy")
+    eeg = env.get("EEG_DEVICE", "dummy")
+    current_eeg = LEGACY_HEADSET_IDS.get(eeg, eeg)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -968,8 +1034,8 @@ let selectedHeadset = '{current_eeg}';
 const HEADSET_SVGS = {{
     dummy: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h.01M15 9h.01M9 15h6"/></svg>',
     emotiv_insight: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6 2 10c0 2.5 1.5 4.5 3 6v4h3v-2h8v2h3v-4c1.5-1.5 3-3.5 3-6 0-4-4.48-8-10-8z"/><circle cx="8" cy="10" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="16" cy="10" r="1.5"/></svg>',
-    emotiv_epochX: '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/></svg>',
-    'emotiv_epoch+': '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/><path d="M19 13h3M20.5 11.5v3"/></svg>',
+    emotiv_epoch_x: '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/></svg>',
+    'emotiv_epoch_plus': '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/><path d="M19 13h3M20.5 11.5v3"/></svg>',
     emotiv_mn8: '<svg viewBox="0 0 24 24"><ellipse cx="8" cy="12" rx="4" ry="6"/><ellipse cx="16" cy="12" rx="4" ry="6"/><path d="M12 8c0-2 1-4 3-4M12 8c0-2-1-4-3-4"/></svg>',
     emotiv_mw20: '<svg viewBox="0 0 24 24"><ellipse cx="8" cy="12" rx="4" ry="6"/><ellipse cx="16" cy="12" rx="4" ry="6"/><path d="M12 8c0-2 1-4 3-4M12 8c0-2-1-4-3-4"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/></svg>',
     brainflow_synthetic: '<svg viewBox="0 0 24 24"><path d="M2 12h4l3-9 4 18 3-9h6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
@@ -1206,7 +1272,7 @@ async function saveAndLaunch() {{
                     showToast('Timeflux ready — redirecting...');
                     document.body.style.opacity = '0';
                     document.body.style.transition = 'opacity 0.5s';
-                    setTimeout(() => fetch('/shutdown'), 500);
+                    setTimeout(() => fetch('/shutdown', {{ method: 'POST' }}), 500);
                     setTimeout(() => {{
                         window.location.href = 'http://localhost:8002/dashboard';
                     }}, 1000);
@@ -1219,7 +1285,8 @@ async function saveAndLaunch() {{
                 }}
             }}, pollMs);
         }} else {{
-            showToast('Error saving configuration', 'var(--red)');
+            const body = await resp.json().catch(() => ({{}}));
+            showToast(body.error || 'Error saving configuration', 'var(--red)');
         }}
     }} catch (e) {{
         showToast('Error: ' + e.message, 'var(--red)');
@@ -1470,20 +1537,11 @@ class SetupHandler(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path == "/shutdown":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/plain")
-            self.end_headers()
-            self.wfile.write(b"ok")
-            threading.Thread(target=lambda: _server_ref.shutdown(), daemon=True).start()
-            return
-
         if self.path == "/brain.obj":
             obj_path = Path(__file__).parent / "brain.obj"
             if obj_path.exists():
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain")
-                self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 self.wfile.write(obj_path.read_bytes())
             else:
@@ -1497,10 +1555,20 @@ class SetupHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(get_html().encode("utf-8"))
 
     def _cors_headers(self):
-        """Add CORS headers for cross-origin requests from Timeflux UI."""
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        """Allow the Timeflux settings page (another port) to call this server, and nothing else."""
+        origin = self.headers.get("Origin")
+        if origin in ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Vary", "Origin")
+
+    def _json(self, status, payload):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self._cors_headers()
+        self.end_headers()
+        self.wfile.write(json.dumps(payload).encode())
 
     def do_OPTIONS(self):
         """Handle CORS preflight requests."""
@@ -1509,37 +1577,40 @@ class SetupHandler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        # A page from any other site could post here (a form or a text/plain
+        # fetch needs no preflight), so the Origin is checked on every POST.
+        if not origin_allowed(self.headers.get("Origin")):
+            self._json(403, {"error": "origin not allowed"})
+            return
+
+        if self.path == "/shutdown":
+            self._json(200, {"ok": True})
+            threading.Thread(target=lambda: _server_ref.shutdown(), daemon=True).start()
+            return
+
         if self.path == "/save":
             length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(length)
             try:
                 values = json.loads(body)
+            except ValueError:
+                self._json(400, {"error": "invalid JSON"})
+                return
+            errors = validate_values(values)
+            if errors:
+                self._json(400, {"error": "; ".join(errors)})
+                return
+            try:
                 write_env(ENV_PATH, values)
-                self.send_response(200)
-                self.send_header("Content-Type", "application/json")
-                self._cors_headers()
-                self.end_headers()
-                self.wfile.write(json.dumps({"ok": True}).encode())
-            except Exception as e:
-                self.send_response(500)
-                self.send_header("Content-Type", "application/json")
-                self._cors_headers()
-                self.end_headers()
-                self.wfile.write(json.dumps({"error": str(e)}).encode())
+            except OSError as e:
+                self._json(500, {"error": str(e)})
+                return
+            self._json(200, {"ok": True})
             return
 
         if self.path == "/restart":
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self._cors_headers()
-            self.end_headers()
-            self.wfile.write(json.dumps({"ok": True, "message": "restart requested"}).encode())
-            # Signal the Timeflux process to restart
-            # The parent process (make run) will handle the actual restart
-            threading.Thread(
-                target=lambda: os.kill(os.getpid(), signal.SIGUSR1),
-                daemon=True,
-            ).start()
+            # This server does not own the Timeflux process, so it cannot restart it.
+            self._json(501, {"ok": False, "error": "Restart Timeflux by hand: stop it (Ctrl+C), then run make run."})
             return
 
         self.send_response(404)
@@ -1548,7 +1619,7 @@ class SetupHandler(http.server.BaseHTTPRequestHandler):
 
 def main():
     global _server_ref
-    httpd = ReusableTCPServer(("", PORT), SetupHandler)
+    httpd = ReusableTCPServer((HOST, PORT), SetupHandler)
     _server_ref = httpd
     url = f"http://localhost:{PORT}"
     print(f"\n  Prometheus Setup UI → {url}\n")

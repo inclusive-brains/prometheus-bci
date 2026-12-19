@@ -2,7 +2,7 @@
 
 import pytest
 from pathlib import Path
-from scripts.setup_ui import parse_env, write_env, SCHEMA, HEADSETS
+from scripts.setup_ui import parse_env, write_env, validate_values, origin_allowed, SCHEMA, HEADSETS
 
 
 # ── parse_env ───────────────────────────────────────────────────────────────
@@ -35,9 +35,9 @@ class TestParseEnv:
 
     def test_handles_values_with_spaces(self, tmp_path):
         env_file = tmp_path / ".env"
-        env_file.write_text("EEG_DEVICE = emotiv_epochX   # headset\n")
+        env_file.write_text("EEG_DEVICE = emotiv_epoch_x   # headset\n")
         result = parse_env(env_file)
-        assert result["EEG_DEVICE"] == "emotiv_epochX"
+        assert result["EEG_DEVICE"] == "emotiv_epoch_x"
 
     def test_empty_file(self, tmp_path):
         env_file = tmp_path / ".env"
@@ -170,3 +170,85 @@ class TestHeadsetsIntegrity:
         for headset in HEADSETS:
             assert re.match(r'^#[0-9a-fA-F]{6}$', headset["color"]), \
                 f"Invalid color '{headset['color']}' for {headset['name']}"
+
+
+# ── validate_values ─────────────────────────────────────────────────────────
+
+def _defaults():
+    values = {f["key"]: f["default"] for section in SCHEMA for f in section["fields"]}
+    values["EEG_DEVICE"] = "dummy"
+    return values
+
+
+class TestValidateValues:
+
+    def test_defaults_are_valid(self):
+        assert validate_values(_defaults()) == []
+
+    def test_rejects_non_object(self):
+        assert validate_values(["EEG_DEVICE", "dummy"]) != []
+
+    def test_rejects_line_breaks(self):
+        values = _defaults()
+        values["OSC_IP"] = "127.0.0.1\nEEG_DEVICE=dummy"
+        assert any("OSC_IP" in e for e in validate_values(values))
+
+    def test_rejects_unknown_select_option(self):
+        values = _defaults()
+        values["PPG_DEVICE"] = "../../graphs/output/osc"
+        assert any("PPG_DEVICE" in e for e in validate_values(values))
+
+    def test_rejects_bad_bool_and_number(self):
+        values = _defaults()
+        values["CAMERA_ENABLE"] = "yes"
+        values["MOTOR_BLOCKS"] = "20; rm"
+        errors = validate_values(values)
+        assert any("CAMERA_ENABLE" in e for e in errors)
+        assert any("MOTOR_BLOCKS" in e for e in errors)
+
+    def test_rejects_unknown_headset(self):
+        values = _defaults()
+        values["EEG_DEVICE"] = "../../graphs/output/osc"
+        assert any("EEG_DEVICE" in e for e in validate_values(values))
+
+    def test_rejects_headset_without_graph(self):
+        values = _defaults()
+        values["EEG_DEVICE"] = "brainflow_unicorn"
+        assert any("no graph" in e for e in validate_values(values))
+
+    def test_accepts_every_headset_with_a_graph(self):
+        graphs = Path(__file__).parent.parent / "graphs" / "sources" / "eeg"
+        for headset in HEADSETS:
+            if (graphs / f"{headset['id']}.yaml").is_file():
+                values = _defaults()
+                values["EEG_DEVICE"] = headset["id"]
+                assert validate_values(values) == [], headset["id"]
+
+    def test_ignores_unknown_keys(self):
+        values = _defaults()
+        values["SOMETHING_ELSE"] = "anything\n"
+        assert validate_values(values) == []
+
+    def test_empty_optional_values_are_valid(self):
+        values = _defaults()
+        values["ECG"] = ""
+        values["MODEL_BLINK"] = ""
+        assert validate_values(values) == []
+
+
+class TestOriginAllowed:
+
+    def test_no_origin(self):
+        assert origin_allowed(None)
+
+    def test_timeflux_settings_page(self):
+        assert origin_allowed("http://localhost:8002")
+        assert origin_allowed("http://127.0.0.1:8002")
+
+    def test_setup_page(self):
+        assert origin_allowed("http://localhost:8888")
+
+    def test_other_sites(self):
+        assert not origin_allowed("https://example.com")
+        assert not origin_allowed("http://localhost:8002.example.com")
+        assert not origin_allowed("null")

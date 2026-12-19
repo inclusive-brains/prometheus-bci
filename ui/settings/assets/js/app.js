@@ -95,10 +95,10 @@ const HEADSETS = [
     { id: 'emotiv_insight', name: 'INSIGHT', brand: 'EMOTIV',
       description: '5-channel lightweight EEG for everyday brain monitoring',
       channels: '5 ch', rate: '128 Hz', color: '#a78bfa', tag: 'Wellness' },
-    { id: 'emotiv_epochX', name: 'EPOCH X', brand: 'EMOTIV',
+    { id: 'emotiv_epoch_x', name: 'EPOCH X', brand: 'EMOTIV',
       description: '14-channel high-resolution research-grade headset',
       channels: '14 ch', rate: '256 Hz', color: '#22d3ee', tag: 'Research' },
-    { id: 'emotiv_epoch+', name: 'EPOCH+', brand: 'EMOTIV',
+    { id: 'emotiv_epoch_plus', name: 'EPOCH+', brand: 'EMOTIV',
       description: '14-channel wireless headset with saline sensors',
       channels: '14 ch', rate: '256 Hz', color: '#06b6d4', tag: 'Research' },
     { id: 'emotiv_mn8', name: 'MN8', brand: 'EMOTIV',
@@ -130,8 +130,8 @@ const HEADSETS = [
 const HEADSET_SVGS = {
     dummy: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h.01M15 9h.01M9 15h6"/></svg>',
     emotiv_insight: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6 2 10c0 2.5 1.5 4.5 3 6v4h3v-2h8v2h3v-4c1.5-1.5 3-3.5 3-6 0-4-4.48-8-10-8z"/><circle cx="8" cy="10" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="16" cy="10" r="1.5"/></svg>',
-    emotiv_epochX: '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/></svg>',
-    'emotiv_epoch+': '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/><path d="M19 13h3M20.5 11.5v3"/></svg>',
+    emotiv_epoch_x: '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/></svg>',
+    'emotiv_epoch_plus': '<svg viewBox="0 0 24 24"><path d="M4 10c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M4 10c0 3 2 5.5 4 7v3h8v-3c2-1.5 4-4 4-7"/><circle cx="7" cy="9" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="14" cy="7" r="1"/><circle cx="17" cy="9" r="1"/><circle cx="8.5" cy="11" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15.5" cy="11" r="1"/><path d="M19 13h3M20.5 11.5v3"/></svg>',
     emotiv_mn8: '<svg viewBox="0 0 24 24"><ellipse cx="8" cy="12" rx="4" ry="6"/><ellipse cx="16" cy="12" rx="4" ry="6"/><path d="M12 8c0-2 1-4 3-4M12 8c0-2-1-4-3-4"/></svg>',
     emotiv_mw20: '<svg viewBox="0 0 24 24"><ellipse cx="8" cy="12" rx="4" ry="6"/><ellipse cx="16" cy="12" rx="4" ry="6"/><path d="M12 8c0-2 1-4 3-4M12 8c0-2-1-4-3-4"/><circle cx="8" cy="12" r="1.5"/><circle cx="16" cy="12" r="1.5"/></svg>',
     brainflow_synthetic: '<svg viewBox="0 0 24 24"><path d="M2 12h4l3-9 4 18 3-9h6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>',
@@ -391,7 +391,12 @@ async function saveConfig() {
         });
         if (resp.ok) {
             showToast('Configuration saved — restart Timeflux to apply');
-            return;
+            return true;
+        }
+        if (resp.status === 400) {
+            const body = await resp.json().catch(() => ({}));
+            showToast(body.error || 'Invalid configuration', 'error');
+            return false;
         }
     } catch (e) {
         // setup_ui.py not running, that's expected
@@ -400,6 +405,7 @@ async function saveConfig() {
     // Fallback: save to localStorage
     localStorage.setItem('prometheus-settings', JSON.stringify(values));
     showToast('Configuration saved locally — run setup UI to write .env', 'warning');
+    return false;
 }
 
 // ── Toast ────────────────────────────────────────────────────────
@@ -442,14 +448,22 @@ async function restartTimeflux() {
     // Save config first if possible
     await saveConfig();
 
-    showToast('Restarting Timeflux — page will reconnect automatically');
-
-    // Try to trigger restart via setup_ui API
+    // The setup server cannot restart Timeflux (it does not own the process):
+    // say how to do it by hand instead of waiting for a restart that never comes.
+    let restartStarted = false;
     try {
-        await fetch('http://localhost:8888/restart', { method: 'POST' });
+        const resp = await fetch('http://localhost:8888/restart', { method: 'POST' });
+        restartStarted = resp.ok;
     } catch (e) {
-        // setup_ui.py not running — show manual instruction
+        // setup_ui.py not running
     }
+    if (!restartStarted) {
+        btn.classList.remove('restarting');
+        btn.querySelector('svg').nextSibling.textContent = ' Restart Timeflux';
+        showToast('Restart Timeflux by hand: Ctrl+C in its terminal, then make run', 'warning');
+        return;
+    }
+    showToast('Restarting Timeflux — page will reconnect automatically');
 
     // Wait for disconnection then poll for reconnection
     let reconnectAttempts = 0;

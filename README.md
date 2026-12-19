@@ -223,7 +223,7 @@ make config
 
 | Setting             | Description                                                                                           | Default        |
 |---------------------|-------------------------------------------------------------------------------------------------------|---------------|
-| EEG_DEVICE          | EEG headset: dummy (random data), consciouslabs, openbci, emotiv_insight, emotiv_epochX               | dummy         |
+| EEG_DEVICE          | EEG headset: dummy (random data), consciouslabs, openbci, emotiv_insight, emotiv_epoch_x               | dummy         |
 | PPG_DEVICE          | PPG device: fake (random data), emotibit                                                              | fake          |
 | ECG                 | BITalino serial port (leave empty to disable)                                                         | *(disabled)*  |
 | CAMERA_ENABLE       | Enable or disable camera facial expression detection                                                  | false         |
