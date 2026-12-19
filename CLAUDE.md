@@ -13,7 +13,7 @@ Prometheus BCI is a brain-computer interface platform built on **Timeflux** for 
 ## Build & Run Commands
 
 ```bash
-make setup      # Create conda env (timeflux, python 3.10) + install deps
+make setup      # Create conda env (timeflux, python 3.12) + install deps
 make config     # Interactive .env editor in browser
 make run        # Launch setup_ui then timeflux daemon
 make sync-ui    # Propagate shared UI assets (CSS/JS) to all routes
@@ -22,7 +22,7 @@ make clean      # Destroy conda env
 make update     # Upgrade dependencies
 ```
 
-**Manual setup**: `conda create --name timeflux python=3.10 pytables && pip install -r requirements.txt`
+**Manual setup**: `conda create --name timeflux python=3.12 pytables && pip install -r requirements.txt` (3.10 to 3.12 supported; BITalino: `pip install -r requirements-bitalino.txt`
 
 **Run without hardware**: Set `EEG_DEVICE=dummy` and `PPG_DEVICE=fake` in `.env` — all UIs and classifiers work with synthetic data.
 

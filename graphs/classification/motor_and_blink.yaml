@@ -50,8 +50,8 @@ graphs:
         #     solver: saga
         - module: sklearn.linear_model
           class: LogisticRegression
+          # L2 penalty, scikit-learn's default: naming it is an error since scikit-learn 1.8
           args:
-            penalty: l2
             solver: lbfgs
   # - id: predict
   #   module: nodes.classification.bayesian

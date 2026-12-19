@@ -1,0 +1,3 @@
+# Optional: BITalino ECG (set ECG in .env). Its Bluetooth dependency (pybluez) needs
+# a compiler, and full Xcode on macOS.
+timeflux_bitalino>=0.3.0
