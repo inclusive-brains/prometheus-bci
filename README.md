@@ -458,6 +458,19 @@ To view a copy of this license, visit http://creativecommons.org/licenses/by-nc/
 
 ---
 
+## Ethical use
+
+This repository must never be used for unethical purposes. Prometheus BCI exists to give people more autonomy, with their informed consent. Do not use it, and do not help anyone use it, to:
+
+- record or infer a person's brain activity, physiological state, emotions or attention without their free, informed and revocable consent;
+- monitor, score or rank people (employees, students, patients, the public), or take a decision about a person from these signals;
+- manipulate, deceive, coerce or harm anyone, or build weapons or systems of surveillance;
+- present its metrics as a medical diagnosis: they are research indicators, not validated clinical measures.
+
+Neural and physiological data are sensitive personal data: collect the minimum, keep it local, and never publish a recording that can identify someone.
+
+---
+
 ## Citation
 
 If your project uses Prometheus BCI or is inspired by it (its code, its pipelines, its metrics or its interfaces), you must cite it:
