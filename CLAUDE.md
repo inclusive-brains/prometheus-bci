@@ -22,7 +22,7 @@ make update     # Upgrade dependencies
 
 **Run without hardware**: Set `EEG_DEVICE=dummy` and `PPG_DEVICE=fake` in `.env` — all UIs and classifiers work with synthetic data.
 
-**Tests**: `python -m pytest tests/ -v` (test infra in `tests/`, mocks for timeflux/neurokit2 in `tests/conftest.py`)
+**Tests**: `python -m pytest tests/ -v` (also run by `.github/workflows/tests.yml` on every push to main and every PR) (test infra in `tests/`, mocks for timeflux/neurokit2 in `tests/conftest.py`)
 
 **Run a single test**: `python -m pytest tests/test_accumulator.py -v` or `python -m pytest tests/test_accumulator.py::test_function_name -v`
 
@@ -123,6 +123,10 @@ Vanilla JS frontends served by Timeflux UI (port 8002). Communication via WebSoc
 - `nodes/eeg/metrics.py` — Cognitive load (alpha/theta ratio)
 - `graphs/classification/motor_and_blink.yaml` — Full ML pipeline definition
 - `scripts/setup_ui.py` — Interactive .env configuration UI
+  - It listens on 127.0.0.1:8888 only and accepts POSTs only from its own page and the Timeflux settings page (`ALLOWED_ORIGINS`, checked server side). Keep it that way: it rewrites `.env`.
+  - `validate_values` checks every value against `SCHEMA` before `.env` is written. A new field needs the right `type` (and `options` for a select) or it will be refused.
+  - A headset `id` is the name of its graph file: `app.yaml` loads `graphs/sources/eeg/<EEG_DEVICE>.yaml`. `test_headset_ids_name_their_graph` holds the two together.
+- `scripts/tribe_export.py` — TRIBE v2 predictions to per-region JSON for Brain3D. Regions come from the Desikan-Killiany atlas (`REGION_LABELS`), never from vertex index ranges.
 - `ui/common/assets/js/timeflux.js` — WebSocket client library shared across all UIs
 - `deploy/Dockerfile` — Multi-stage production image (builder + runtime)
 - `deploy/Dockerfile.test` — Lightweight image for running pytest

@@ -1,4 +1,4 @@
-![Tests](https://img.shields.io/badge/tests-pending-yellow)
+[![Tests](https://github.com/inclusive-brains/prometheus-bci/actions/workflows/tests.yml/badge.svg)](https://github.com/inclusive-brains/prometheus-bci/actions/workflows/tests.yml)
 [![DeepWiki](https://img.shields.io/badge/DeepWiki-inclusive--brains%2Fprometheus--bci-blue)](https://deepwiki.com/inclusive-brains/prometheus-bci)
 
 > **A comprehensive GitBook user manual is currently being created. This README will soon be complemented by a full online documentation!**
@@ -16,7 +16,7 @@ Prometheus BCI is an advanced platform for the collection and analysis of multim
 
 Prometheus BCI's first interface was born from a unique challenge: enabling **Nathalie Labregere** to interact with an exoskeleton arm and carry the Olympic flame on May 9, 2024, in Marseille.
 
-![Nathalie carrying the Olympic flame with the exoskeleton arm](https://c.nau.ch/i/8keaGJ/1800/nathalie-labregere-halt-dank-eines-gedankengesteuerten-exoskelett-die-olympische-fackel-nach-oben.avif)
+![Nathalie carrying the Olympic flame with the exoskeleton arm](ui/mind_control/prometheus/assets/img/prometheus_nathalie.jpg)
 
 Due to severe motor and cerebral disabilities, Nathalie could not use motor imagery commands; her only means of interacting with the world is through her facial expressions. Thanks to her determination, Prometheus BCI allowed her to control the exoskeleton arm using just those subtle facial movements.
 
@@ -223,7 +223,7 @@ make config
 
 | Setting             | Description                                                                                           | Default        |
 |---------------------|-------------------------------------------------------------------------------------------------------|---------------|
-| EEG_DEVICE          | EEG headset: dummy (random data), consciouslabs, openbci, emotiv_insight, emotiv_epoch_x               | dummy         |
+| EEG_DEVICE          | EEG headset: dummy (random data), emotiv_insight, emotiv_epoch_x, emotiv_epoch_plus, emotiv_mn8, emotiv_mw20, brainflow_synthetic, brainflow_muse2, brainflow_muse_s, brainflow_ganglion | dummy         |
 | PPG_DEVICE          | PPG device: fake (random data), emotibit                                                              | fake          |
 | ECG                 | BITalino serial port (leave empty to disable)                                                         | *(disabled)*  |
 | CAMERA_ENABLE       | Enable or disable camera facial expression detection                                                  | false         |
@@ -292,20 +292,27 @@ Prometheus BCI provides several real-time web interfaces, accessible at `http://
 | **Heart Metrics** | Heart rate, HRV, and stress monitoring |
 | **Facial Expressions** | Real-time facial expression and emotion detection |
 | **Head Motions** | Head movement tracking |
+| **Multimodal** | EEG and PPG metrics combined over time |
+| **Orb** | Neurofeedback visual driven by the live metrics |
 | **Motor Imagery Training** | Motor imagery calibration and training paradigm |
+| **Prometheus v1** | The interface Nathalie used: facial expressions drive the exoskeleton arm |
+| **Prometheus v2** | The interface Pierre used: a motor imagery command drives the exoskeleton arm |
+| **Mind Keyboard** | Virtual keyboard driven by mental commands |
 | **Robotic Arm** | 3D visualization and robotic arm control interface |
 | **N-back Task** | Cognitive experiment for working memory assessment |
+| **Stroop Task** | Cognitive experiment for attention and inhibition |
 | **Data Monitoring** | Raw data stream inspection |
+| **Settings** | Headset and `.env` configuration |
 
 ### UI Architecture
 
-The frontend uses **vanilla JavaScript with a native Web Component** (`<nav-sidebar>`) to centralize the navigation sidebar across all 12 pages.
+The frontend uses **vanilla JavaScript with a native Web Component** (`<nav-sidebar>`) to centralize the navigation sidebar across every page.
 
 **Why this approach?**
 
 Timeflux UI serves each route as an isolated static directory (`/{route}/assets/`). It uses aiohttp's `add_static()` which does not follow symlinks and reserves the `/common/assets/` path for its own built-in files (like `timeflux.js`). This makes it impossible to use a single shared directory or absolute paths for custom assets.
 
-Our solution: shared UI files live in `ui/common/` (the single source of truth) and are **copied** into each route's `assets/` folder via `make sync-ui`. This preserves Timeflux compatibility while eliminating sidebar duplication (~80 lines of HTML × 12 pages).
+Our solution: shared UI files live in `ui/common/` (the single source of truth) and are **copied** into each route's `assets/` folder via `make sync-ui`. This preserves Timeflux compatibility while eliminating sidebar duplication (~80 lines of HTML on every page).
 
 **Editing shared UI files:**
 
@@ -405,7 +412,7 @@ prometheus-bci/
 │   ├── real_time_detections/   # EEG quality, brain/heart metrics, facial expressions, head motions
 │   ├── mind_control/       # Motor imagery training UIs
 │   ├── robotic_arm/        # Robotic arm control
-│   ├── experiments/        # N-back cognitive task
+│   ├── experiments/        # N-back and Stroop tasks
 │   └── data_monitoring/    # Stream inspection
 ├── scripts/                # Setup & configuration scripts
 ├── data/                   # Recorded sessions (HDF5)
