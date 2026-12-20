@@ -48,10 +48,11 @@ class VEPDecoder(Node):
         bit_rate (float): c-VEP bits per second.
         channels (list): channels to use. Default: parietal and occipital ones, all if there are none.
         buffer (float): seconds of EEG kept. Default: 30.
+        max_gap (float): a trial with a hole longer than this, in seconds, is not decoded. Default: 0.25.
     """
 
     def __init__(self, paradigm="ssvep", targets=None, length=2.0, offset=None, bit_rate=60.0,
-                 channels=None, buffer=30.0):
+                 channels=None, buffer=30.0, max_gap=0.25):
         super().__init__()
         if paradigm not in ("ssvep", "cvep"):
             raise ValueError("paradigm is 'ssvep' or 'cvep'")
@@ -64,6 +65,7 @@ class VEPDecoder(Node):
         self.bit_rate = float(bit_rate)
         self.channels = channels
         self.buffer = float(buffer)
+        self.max_gap = float(max_gap)
         self._chunks = []
         self._pending = []  # (onset, target, phase)
         self._calibration = []  # (epoch, target)
@@ -88,16 +90,25 @@ class VEPDecoder(Node):
         return CVEPClassifier(self.targets, self._rate, bit_rate=self.bit_rate)
 
     def _epoch(self, data, onset):
-        """EEG of one trial as (channels, samples), or None when samples are missing."""
+        """EEG of one trial as (channels, samples) on a regular time grid, or None when too much is missing.
+
+        Samples are placed by their timestamps and interpolated onto the grid
+        start + k / rate. A source that delivers a few percent fewer samples than
+        its nominal rate, or in uneven chunks, then keeps its frequencies and its
+        timing; counting samples would stretch them.
+        """
         start = onset + pd.Timedelta(seconds=self.offset)
-        window = data[(data.index >= start) & (data.index < start + pd.Timedelta(seconds=self.length))]
+        margin = pd.Timedelta(seconds=0.1)
+        window = data[(data.index >= start - margin) & (data.index < start + pd.Timedelta(seconds=self.length) + margin)]
         expected = int(round(self.length * self._rate))
-        if len(window) < 0.95 * expected:
+        if len(window) < 0.5 * expected:
             return None
-        values = window[self._columns(window.columns)].to_numpy(dtype=float).T
-        if values.shape[1] >= expected:
-            return values[:, :expected]
-        return np.pad(values, ((0, 0), (0, expected - values.shape[1])), mode="edge")
+        seconds = (window.index - start).total_seconds().to_numpy()
+        if seconds[0] > 0.1 or seconds[-1] < self.length - 0.1 or np.diff(seconds).max() > self.max_gap:
+            return None
+        grid = np.arange(expected) / self._rate
+        values = window[self._columns(window.columns)].to_numpy(dtype=float)
+        return np.array([np.interp(grid, seconds, column) for column in values.T])
 
     # ------------------------------------------------------------------- update
 
@@ -153,7 +164,7 @@ class VEPDecoder(Node):
         end = data.index[-1]
         waiting = []
         for onset, target, phase in self._pending:
-            if end < onset + pd.Timedelta(seconds=self.offset + self.length):
+            if end < onset + pd.Timedelta(seconds=self.offset + self.length + 0.1):
                 if end - onset < pd.Timedelta(seconds=self.buffer):
                     waiting.append((onset, target, phase))
                 continue

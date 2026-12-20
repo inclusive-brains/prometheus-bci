@@ -95,8 +95,13 @@ def indices_over_time(raw, window=10.0, step=5.0):
     return table, fig
 
 
-def epochs_for(raw, classes=None, tmin=0.5, tmax=2.5, band=(8.0, 30.0), min_trials=10):
-    """Epochs of the event types with enough trials, band-passed."""
+def epochs_for(raw, classes=None, tmin=0.5, tmax=2.5, band=(8.0, 30.0), min_trials=10, causal=True):
+    """Epochs of the event types with enough trials, band-passed.
+
+    causal=True filters forward only, with the Butterworth filter of the online
+    graphs: what the application's decoder sees. A zero-phase filter looks into
+    the future and flatters offline scores.
+    """
     import mne
 
     if not len(raw.annotations):
@@ -107,15 +112,12 @@ def epochs_for(raw, classes=None, tmin=0.5, tmax=2.5, band=(8.0, 30.0), min_tria
     event_id = {label: event_id[label] for label in wanted if label in event_id and counts[label] >= 2}
     if not event_id:
         return None
-    filtered = raw.copy().filter(band[0], min(band[1], raw.info["sfreq"] / 2 - 1), verbose="error") if band else raw
+    filtered = raw
+    if band:
+        high = min(band[1], raw.info["sfreq"] / 2 - 1)
+        options = dict(method="iir", iir_params=dict(order=3, ftype="butter"), phase="forward") if causal else {}
+        filtered = raw.copy().filter(band[0], high, verbose="error", **options)
     return mne.Epochs(filtered, events, event_id, tmin, tmax, baseline=None, preload=True, verbose="error")
-
-
-def _quiet_csp():
-    """Whether this MNE's CSP takes a verbose argument."""
-    import inspect
-    from mne.decoding import CSP
-    return "verbose" in inspect.signature(CSP.__init__).parameters
 
 
 def classification(epochs, folds=5, deep=False, foundation=None, raw=None, tmin=None, tmax=None):
@@ -125,7 +127,8 @@ def classification(epochs, folds=5, deep=False, foundation=None, raw=None, tmin=
     from pyriemann.tangentspace import TangentSpace
     from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
     from sklearn.linear_model import LogisticRegression
-    from sklearn.model_selection import StratifiedKFold, cross_val_score
+    from scipy.stats import binom
+    from sklearn.model_selection import RepeatedStratifiedKFold, cross_val_score
     from sklearn.pipeline import make_pipeline
 
     X = epochs.get_data(copy=True) * 1e6
@@ -137,7 +140,7 @@ def classification(epochs, folds=5, deep=False, foundation=None, raw=None, tmin=
         return None, None
     pipelines = {
         "Covariances, tangent space, logistic regression (the app's)": make_pipeline(Covariances("oas"), TangentSpace(), LogisticRegression(max_iter=1000)),
-        "CSP, LDA": make_pipeline(CSP(n_components=4, log=True, verbose="error") if _quiet_csp() else CSP(n_components=4, log=True), LinearDiscriminantAnalysis()),
+        "CSP, LDA": make_pipeline(CSP(n_components=4, log=True), LinearDiscriminantAnalysis()),
     }
     if deep:
         try:
@@ -146,23 +149,32 @@ def classification(epochs, folds=5, deep=False, foundation=None, raw=None, tmin=
             pipelines["braindecode ShallowFBCSPNet"] = BraindecodeClassifier(model="ShallowFBCSPNet", sfreq=epochs.info["sfreq"], max_epochs=60)
         except ImportError:
             pass
-    cv = StratifiedKFold(folds, shuffle=True, random_state=0)
+    # One shuffled split moves the score by 0.1 or more on a few dozen trials: average ten of them
+    repeats = 10
+    cv = RepeatedStratifiedKFold(n_splits=folds, n_repeats=repeats, random_state=0)
     rows = {}
+    import mne
     for name, pipeline in pipelines.items():
-        scores = cross_val_score(pipeline, X, y, cv=cv)
-        rows[name] = {"accuracy": round(float(scores.mean()), 3), "sd over folds": round(float(scores.std()), 3)}
+        with mne.use_log_level("error"):  # CSP reports each covariance it estimates
+            scores = cross_val_score(pipeline, X, y, cv=cv).reshape(repeats, folds).mean(axis=1)
+        rows[name] = {"accuracy": round(float(scores.mean()), 3), "sd over repeats": round(float(scores.std()), 3)}
     if foundation and raw is not None:
         from lab import foundation as fm
         if fm.available():
             accuracy, sd, width = fm.linear_probe(raw, epochs, tmin, tmax, foundation, folds)
-            rows[f"Universal Brain Model {foundation}, linear probe ({width} features)"] = {"accuracy": round(accuracy, 3), "sd over folds": round(sd, 3)}
+            rows[f"Universal Brain Model {foundation}, linear probe ({width} features)"] = {"accuracy": round(accuracy, 3), "sd over repeats": round(sd, 3)}
     table = pd.DataFrame(rows).T
     chance = max(np.bincount(y)[np.unique(y)]) / len(y)
+    # With n trials, a classifier guessing at random scores below this 95% of the time (Combrisson & Jerbi, 2015)
+    threshold = binom.ppf(0.95, len(y), chance) / len(y)
+    table.attrs["chance"], table.attrs["threshold"] = float(chance), float(threshold)
     table.attrs["note"] = (f"{len(y)} trials, classes {', '.join(labels[c] for c in np.unique(y))}, "
-                           f"{folds}-fold cross-validation, chance {chance:.2f} (largest class).")
+                           f"{folds}-fold cross-validation repeated {repeats} times. Chance is {chance:.2f}; "
+                           f"with {len(y)} trials a score has to exceed {threshold:.2f} to differ from chance (p < 0.05).")
     fig, ax = _figure(figsize=(7, 0.6 * len(table) + 1.2))
-    ax.barh(range(len(table)), table["accuracy"], xerr=table["sd over folds"], color="#7c3aed")
+    ax.barh(range(len(table)), table["accuracy"], xerr=table["sd over repeats"], color="#7c3aed")
     ax.axvline(chance, color="#ef4444", ls="--", label="chance")
+    ax.axvline(threshold, color="#f59e0b", ls=":", label="above chance (p < 0.05)")
     ax.set_yticks(range(len(table)), [n.split(" (")[0] for n in table.index], fontsize=8)
     ax.set_xlim(0, 1)
     ax.set_xlabel("accuracy")
@@ -171,23 +183,28 @@ def classification(epochs, folds=5, deep=False, foundation=None, raw=None, tmin=
     return table, fig
 
 
-def ssvep(raw, frequencies, tmin=0.14, length=2.0):
-    """Filter bank CCA on the events named in `frequencies` ({label: Hz}); no training involved."""
+def ssvep(raw, frequencies, tmin=0.14, length=2.0, overhead=1.4):
+    """Filter bank CCA on the events named in `frequencies` ({label: Hz}); no training involved.
+
+    The information rate counts the whole trial: `length` of flicker plus `overhead`
+    seconds of cue and feedback, as the stimulation page does.
+    """
     import mne
 
     from estimators.vep import SSVEPClassifier, itr
 
     events, event_id = mne.events_from_annotations(raw, verbose="error")
-    event_id = {label: code for label, code in event_id.items() if label in frequencies}
+    # a session recorded by the application names its SSVEP trials "ssvep:<target>"
+    event_id = {label: code for label, code in event_id.items() if label.removeprefix("ssvep:") in frequencies}
     if not event_id:
         return None
     epochs = mne.Epochs(raw, events, event_id, tmin, tmin + length, baseline=None, preload=True, verbose="error")
-    labels = {code: label for label, code in epochs.event_id.items()}
+    labels = {code: label.removeprefix("ssvep:") for label, code in epochs.event_id.items()}
     truth = np.array([labels[c] for c in epochs.events[:, 2]])
     predicted = SSVEPClassifier(frequencies, epochs.info["sfreq"]).predict(epochs.get_data(copy=True) * 1e6)
     accuracy = float((predicted == truth).mean())
     return pd.DataFrame({"value": {
         "Trials": len(truth), "Targets": len(frequencies), "Window": f"{length:g} s",
         "Accuracy": f"{accuracy:.2f} (chance {1 / len(frequencies):.2f})",
-        "Information rate": f"{itr(len(frequencies), accuracy, length):.1f} bits/min",
+        "Information rate": f"{itr(len(frequencies), accuracy, length + overhead):.1f} bits/min (trial of {length + overhead:g} s)",
     }})

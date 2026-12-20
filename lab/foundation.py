@@ -48,7 +48,7 @@ def embeddings(raw, onsets, duration, size="tiny", pool="channels"):
 def linear_probe(raw, epochs, tmin, tmax, size="tiny", folds=5, pool="channels"):
     """Cross-validated accuracy of a logistic regression on the embeddings of the epochs' trials."""
     from sklearn.linear_model import LogisticRegression
-    from sklearn.model_selection import StratifiedKFold, cross_val_score
+    from sklearn.model_selection import RepeatedStratifiedKFold, cross_val_score
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
 
@@ -56,6 +56,7 @@ def linear_probe(raw, epochs, tmin, tmax, size="tiny", folds=5, pool="channels")
     X = embeddings(raw, onsets, tmax - tmin, size, pool)
     y = epochs.events[:, 2]
     folds = int(min(folds, np.bincount(y)[np.unique(y)].min()))
-    cv = StratifiedKFold(folds, shuffle=True, random_state=0)
+    cv = RepeatedStratifiedKFold(n_splits=folds, n_repeats=10, random_state=0)
     scores = cross_val_score(make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)), X, y, cv=cv)
+    scores = scores.reshape(10, folds).mean(axis=1)
     return float(scores.mean()), float(scores.std()), X.shape[1]

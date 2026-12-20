@@ -44,13 +44,21 @@ def prepare(raw, montage="standard_1020"):
     else:
         raw.pick("eeg", verbose="error")
     if montage:
-        standard = mne.channels.make_standard_montage(montage)
+        standard = mne.channels.make_standard_montage(_montage_name(montage))
         lookup = {name.upper(): name for name in standard.ch_names}
         raw.rename_channels({name: lookup[name.upper()] for name in raw.ch_names
                              if name.upper() in lookup and lookup[name.upper()] != name
                              and lookup[name.upper()] not in raw.ch_names})
         raw.set_montage(standard, on_missing="ignore", verbose="error")
     return raw
+
+
+def _montage_name(name):
+    """MNE 1.13 renamed its standard montages (standard_1020 is colin27_1020): the name this MNE has."""
+    import mne
+
+    renamed = name.replace("standard_", "colin27_")
+    return renamed if renamed in mne.channels.get_builtin_montages() else name
 
 
 def load_prometheus(path, stream="eeg/raw"):
@@ -67,6 +75,8 @@ def load_prometheus(path, stream="eeg/raw"):
                 raise ValueError(f"no EEG stream in {path} (streams: {keys})")
             key = alternatives[0]
         data = store[key].sort_index()
+        if data.index.tz is not None:  # sessions recorded before streams were naive UTC
+            data.index = data.index.tz_convert(None)
         events = store["/events"].sort_index() if "/events" in keys else None
     data = data.loc[:, [c for c in data.columns if np.issubdtype(data[c].dtype, np.number)]]
     seconds = (data.index[-1] - data.index[0]).total_seconds()
@@ -74,11 +84,31 @@ def load_prometheus(path, stream="eeg/raw"):
     info = mne.create_info([str(c) for c in data.columns], float(rate), "eeg")
     raw = mne.io.RawArray(data.to_numpy(dtype=float).T * 1e-6, info, verbose="error")
     if events is not None and len(events):
+        if events.index.tz is not None:
+            events.index = events.index.tz_convert(None)
         onsets = [(t - data.index[0]).total_seconds() for t in events.index]
         keep = [i for i, onset in enumerate(onsets) if 0 <= onset <= seconds]
         raw.set_annotations(mne.Annotations([onsets[i] for i in keep], [0.0] * len(keep),
-                                            [str(events["label"].iloc[i]) for i in keep]))
+                                            [_event_name(events.iloc[i]) for i in keep]))
     return raw
+
+
+def _event_name(event):
+    """The annotation of an event: a trial takes its class ("LEFT") or its cued target ("ssvep:up")."""
+    import json
+
+    label, data = str(event["label"]), event.get("data")
+    if isinstance(data, str):
+        try:
+            data = json.loads(data)
+        except ValueError:
+            data = None
+    if isinstance(data, dict):
+        if label == "trial_begins" and data.get("id"):
+            return str(data["id"])
+        if label.endswith("_trial") and data.get("target"):
+            return f"{label[:-6]}:{data['target']}"
+    return label
 
 
 def demo(data_dir=None, subject=1):

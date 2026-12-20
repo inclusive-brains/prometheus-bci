@@ -32,6 +32,31 @@ sys.modules["timeflux.helpers.clock"] = timeflux_mock.helpers.clock
 sys.modules["timeflux.nodes"] = timeflux_mock.nodes
 sys.modules["timeflux.nodes.window"] = timeflux_mock.nodes.window
 
+# The one Timeflux estimator the classification pipelines use, as a stand-in with the same behaviour
+# (scripts/smoke_test.py runs the real one, in the real application)
+import types
+import numpy as _np
+from sklearn.base import BaseEstimator as _BaseEstimator, TransformerMixin as _TransformerMixin
+
+
+class Transpose(_BaseEstimator, _TransformerMixin):
+    def __init__(self, axes):
+        self.axes = axes
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return _np.transpose(X, self.axes)
+
+
+_shape = types.ModuleType("timeflux.estimators.transformers.shape")
+_shape.Transpose = Transpose
+Transpose.__module__ = _shape.__name__
+sys.modules["timeflux.estimators"] = types.ModuleType("timeflux.estimators")
+sys.modules["timeflux.estimators.transformers"] = types.ModuleType("timeflux.estimators.transformers")
+sys.modules["timeflux.estimators.transformers.shape"] = _shape
+
 # Mock neurokit2
 nk_mock = MagicMock()
 sys.modules["neurokit2"] = nk_mock

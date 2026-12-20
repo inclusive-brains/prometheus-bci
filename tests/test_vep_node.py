@@ -107,3 +107,48 @@ def test_bad_arguments():
         VEPDecoder("p300", {"a": 1})
     with pytest.raises(ValueError):
         VEPDecoder("ssvep", {})
+
+
+def test_a_source_slower_than_its_nominal_rate_keeps_its_frequencies():
+    """The simulated EEG delivers about 6% fewer samples than announced: decode by time, not by count."""
+    freqs = {"up": 9.0, "right": 10.5, "down": 12.5, "left": 14.5}
+    true_rate = 0.94 * RATE
+    n = int(12 * true_rate)
+    t = np.arange(n) / true_rate
+    signal = _pink(np.random.default_rng(0), (8, n))
+    events, expected = [], ["down", "up", "left"]
+    for k, label in enumerate(expected):
+        onset = 1.0 + 3.5 * k
+        on = (t >= onset + 0.14) & (t < onset + 2.3)
+        signal[:, on] += 0.6 * PATTERN[:, None] * np.sin(2 * np.pi * freqs[label] * t[on])
+        events.append((T0 + pd.Timedelta(seconds=onset), "ssvep_trial", {"target": label, "phase": "test"}))
+    node = VEPDecoder("ssvep", freqs, length=2.0)
+    index = T0 + pd.to_timedelta(t, unit="s")
+    data = pd.DataFrame(signal.T, columns=CHANNELS, index=index)
+    out, pending = [], list(events)
+    for i in range(0, n, 24):
+        chunk = data.iloc[i:i + 24]
+        due = [e for e in pending if e[0] <= chunk.index[-1]]
+        pending = [e for e in pending if e not in due]
+        node.i = SimpleNamespace(ready=lambda: True, data=chunk, meta={"rate": RATE})  # announces 250 Hz
+        node.i_events = SimpleNamespace(ready=lambda: True, data=pd.DataFrame(
+            {"label": [e[1] for e in due], "data": [json.dumps(e[2]) for e in due]}, index=[e[0] for e in due])) if due else NOT_READY
+        node.o = SimpleNamespace(data=None)
+        node.update()
+        if node.o.data is not None:
+            out += [r.data for r in node.o.data.itertuples() if r.label == "ssvep_prediction"]
+    assert [d["target"] for d in out] == expected
+
+
+def test_a_hole_in_the_stream_is_reported():
+    node = VEPDecoder("ssvep", {"a": 10.0, "b": 12.0}, length=2.0)
+    signal = np.random.default_rng(0).normal(size=(8, RATE * 6))
+    index = pd.date_range(T0, periods=signal.shape[1], freq=pd.Timedelta(seconds=1 / RATE))
+    data = pd.DataFrame(signal.T, columns=CHANNELS, index=index)
+    data = pd.concat([data.iloc[:RATE * 2], data.iloc[RATE * 3:]])  # one second lost during the trial
+    node.i = SimpleNamespace(ready=lambda: True, data=data, meta={"rate": RATE})
+    node.i_events = SimpleNamespace(ready=lambda: True, data=pd.DataFrame(
+        {"label": ["ssvep_trial"], "data": ['{"target": "a"}']}, index=[T0 + pd.Timedelta(seconds=1)]))
+    node.o = SimpleNamespace(data=None)
+    node.update()
+    assert node.o.data.iloc[0]["data"]["error"] == "EEG samples missing for this trial"
