@@ -26,6 +26,7 @@ The first release since the open-source one (0.1.0, July 2025).
 - The three camera nodes each opened the webcam; the quit key raised a `NameError`.
 - Emotiv graphs could not load with current pylsl; the motor imagery graph could not load with scikit-learn 1.8 and later.
 - EPOCH X and EPOCH+ wrote headset ids that named no graph.
+- The simulated EEG and every BrainFlow headset stamped their samples with a time zone, which the UI's events do not have: the application stopped at the first motor imagery calibration trial.
 - TRIBE export attributed cortical regions from vertex index ranges, which do not follow anatomy.
 
 ### Security
@@ -36,7 +37,8 @@ The first release since the open-source one (0.1.0, July 2025).
 ### Changed
 
 - `timeflux_bitalino` is optional (`requirements-bitalino.txt`).
-- NumPy is kept below 2: `timeflux_dsp` 0.3.4 fails with NumPy 2. pyRiemann is kept below 0.12 and MNE below 1.13 for the same reason.
+- Dependencies are locked: `requirements.lock` holds the exact versions, and CI starts the real application on them (`scripts/smoke_test.py`), on Python 3.10 and 3.12.
+- NumPy 2. Timeflux and `timeflux_dsp` are installed from tags of our forks until their fixes are released upstream (NumPy 2, current pylsl, the interpreter of the training worker). pandas stays below 3, with which Timeflux's own tests regress.
 - `next-developpements.md` is now `ROADMAP.md`.
 
 ### Known limits

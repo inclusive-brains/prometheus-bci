@@ -17,7 +17,7 @@ def main(argv=None):
     parser.add_argument("--ssvep", help="SSVEP targets as label=Hz, comma separated: up=9,right=10.5")
     parser.add_argument("--ica", action="store_true", help="add an independent component analysis (slower)")
     parser.add_argument("--deep", action="store_true", help="add a braindecode model to the classification (needs requirements-deep.txt)")
-    parser.add_argument("--foundation", choices=["xtiny", "tiny", "small", "base"], help="add Meta's Universal Brain Model as a linear probe (needs requirements-foundation.txt, its own environment)")
+    parser.add_argument("--foundation", choices=["xtiny", "tiny", "small", "base"], help="add Meta's Universal Brain Model as a linear probe (needs requirements-foundation.txt, Python 3.12)")
     parser.add_argument("--open", action="store_true", help="open the report in the browser")
     args = parser.parse_args(argv)
     if not args.recording and not args.demo:
@@ -26,7 +26,7 @@ def main(argv=None):
     from lab import foundation, io, report
 
     if args.foundation and not foundation.available():
-        parser.error("--foundation needs the universal-brain package: pip install -r requirements-foundation.txt, in an environment of its own")
+        parser.error("--foundation needs the universal-brain package: pip install -r requirements-foundation.txt (Python 3.12 or later)")
 
     if args.demo:
         raw, name = io.demo(), "demo-motor-imagery"

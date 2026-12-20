@@ -35,9 +35,13 @@ make clean      # Destroy conda env
 make update     # Upgrade dependencies
 ```
 
-**Manual setup**: `conda create --name timeflux python=3.12 pytables && pip install -r requirements.txt` (3.10 to 3.12 supported; BITalino: `pip install -r requirements-bitalino.txt`
+**Manual setup**: `conda create --name timeflux python=3.12 pytables && pip install -r requirements.lock` (3.10 to 3.12 supported; BITalino: `pip install -r requirements-bitalino.txt`
 
 **Run without hardware**: Set `EEG_DEVICE=dummy` and `PPG_DEVICE=fake` in `.env` — all UIs and classifiers work with synthetic data.
+
+**Dependencies**: `requirements.txt` lists direct dependencies, `requirements.lock` the exact versions to install. After changing `requirements.txt`: `make lock`, then `make smoke` (`scripts/smoke_test.py` starts the real application with simulated sensors, sends an SSVEP trial and runs a motor imagery calibration). CI runs the smoke test on the lock for Python 3.10 and 3.12: a dependency change that breaks the application fails there, which the mocked unit tests cannot see. Timeflux and timeflux_dsp come from tags of our forks (NumPy 2, pylsl, worker interpreter) until upstream releases them; pandas stays below 3 because Timeflux's own tests regress with it.
+
+**Timestamps**: every stream carries naive UTC timestamps, like the UI's events. A source that builds a tz-aware index stops the graphs that compare it with events (`tests/test_regression.py::TestTimestampsAreNaiveUTC`).
 
 **Tests**: `python -m pytest tests/ -v` (also run by `.github/workflows/tests.yml` on every push to main and every PR) (test infra in `tests/`, mocks for timeflux/neurokit2 in `tests/conftest.py`)
 
@@ -147,7 +151,7 @@ Vanilla JS frontends served by Timeflux UI (port 8002). Communication via WebSoc
 - `nodes/eeg/brainflow_source.py` — BrainFlow boards (`_BOARDS`, `CHANNEL_NAMES`); its docstring says how to add one. `graphs/sources/eeg/lsl.yaml` reads any LSL EEG stream.
 - `nodes/eeg/indices.py`, `HRVIndices` in `nodes/physio/ppg.py`, `nodes/vision/eyes.py` — the literature indices (topics `eeg_indices`, `eeg_indices_rest`, `hrv_indices`; `perclos` and `blink_rate` in `facial_metrics`). `doc/metrics.mdx` gives each formula, reference and limit: a metric added or changed is documented there in the same change.
 - `estimators/vep.py`, `nodes/classification/vep.py`, `graphs/classification/vep.yaml`, `ui/experiments/vep/` — SSVEP (FBCCA, no calibration) and c-VEP (shifted m-sequence, calibrated), loaded with `VEP_ENABLE=true`. The page and the graph hold the same targets and the same code (`tests/test_vep_config.py`). The page must keep its photosensitivity warning before anything flickers.
-- `lab/` — the offline lab (`python -m lab recording.edf`, `make lab FILE=...`): `io.py` loads any format MNE reads and Prometheus `.hdf5` sessions, `analyses.py` holds each analysis (quality, band maps, indices over time, classification, SSVEP), `report.py` assembles the HTML report, `foundation.py` probes Meta's Universal Brain Model (its own environment, `requirements-foundation.txt`). An analysis added to the lab gets its row in `doc/lab.mdx`.
+- `lab/` — the offline lab (`python -m lab recording.edf`, `make lab FILE=...`): `io.py` loads any format MNE reads and Prometheus `.hdf5` sessions, `analyses.py` holds each analysis (quality, band maps, indices over time, classification, SSVEP), `report.py` assembles the HTML report, `foundation.py` probes Meta's Universal Brain Model (`requirements-foundation.txt`, Python 3.12). An analysis added to the lab gets its row in `doc/lab.mdx`.
 - `doc/architecture.mdx` — graphs, topics, conventions and how to add a node, a metric, a page or a paradigm. Keep it in step with `app.yaml` and the graphs.
 - `estimators/deep.py` — `BraindecodeClassifier`: any braindecode model as a step of a classification pipeline (optional, `requirements-deep.txt`). Its tests are skipped where PyTorch is not installed.
 - `doc/` — the Mintlify documentation site (`docs.json`, `.mdx` pages). Check it with `cd doc && npx mint broken-links`.

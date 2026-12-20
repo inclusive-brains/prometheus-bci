@@ -6,7 +6,7 @@ PYTHON_VERSION = 3.12
 APP_CONFIG = app.yaml
 PORT = 8002
 
-.PHONY: help install setup run clean update logs config lab \
+.PHONY: help install setup run clean update logs config lab lock smoke \
        docker-build docker-run docker-run-hw docker-stop docker-test docker-logs
 
 help: ## Show this help
@@ -17,11 +17,17 @@ setup: ## Create the conda environment and install dependencies
 	conda create -y --name $(ENV_NAME) python=$(PYTHON_VERSION) pytables
 	$(MAKE) install
 
-install: ## Install Python dependencies
-	conda run -n $(ENV_NAME) pip install -r requirements.txt
+install: ## Install the locked Python dependencies
+	conda run -n $(ENV_NAME) pip install -r requirements.lock
 
-update: ## Update dependencies
-	conda run -n $(ENV_NAME) pip install -U -r requirements.txt
+update: ## Install the locked dependencies again (after a git pull)
+	conda run -n $(ENV_NAME) pip install -r requirements.lock
+
+lock: ## Resolve requirements.txt again into requirements.lock (needs uv), then run make smoke
+	uv pip compile requirements.txt requirements-lab.txt --universal --python-version 3.10 -o requirements.lock
+
+smoke: ## Start the application with simulated sensors and check that it works
+	conda run -n $(ENV_NAME) python scripts/smoke_test.py
 
 sync-ui: ## Copy shared UI assets to every route
 	@for dir in ui/data_monitoring ui/real_time_detections/brain_metrics ui/real_time_detections/heart_metrics ui/real_time_detections/head_motions ui/real_time_detections/facial_expressions ui/real_time_detections/eeg_quality ui/real_time_detections/multimodal ui/real_time_detections/neurofeedback_art ui/mind_control/motor ui/mind_control/obi1 ui/mind_control/prometheus ui/mind_control/prometheus_2 ui/experiments/nback ui/experiments/stroop ui/experiments/vep ui/robotic_arm ui/settings; do \

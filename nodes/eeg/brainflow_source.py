@@ -150,7 +150,9 @@ class BrainFlowSource(Node):
 
         # Build timestamps from BrainFlow's timestamp channel
         timestamps = data[self._timestamp_channel, :]
-        index = pd.to_datetime(timestamps, unit="s", utc=True)
+        # Naive UTC, like every Timeflux stream and the UI's events: a tz-aware index
+        # cannot be compared with them and stopped the motor imagery graph at the first trial
+        index = pd.to_datetime(timestamps, unit="s")
 
         # Build output DataFrame
         self.o.data = pd.DataFrame(

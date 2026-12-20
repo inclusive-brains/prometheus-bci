@@ -47,4 +47,4 @@ By default the EEG and the heart signal are simulated, so everything can be trie
 python -m pytest tests -q
 ```
 
-The suite needs no hardware: Timeflux and the device libraries are mocked.
+The suite needs no hardware: Timeflux and the device libraries are mocked. `python scripts/smoke_test.py` starts the real application with simulated sensors and checks its streams, an SSVEP trial and a motor imagery calibration.

@@ -155,3 +155,38 @@ class TestSchemaRegression:
         critical = {"PPG_DEVICE", "CAMERA_ENABLE", "MOTOR_ENABLE", "BLINK_ENABLE",
                     "OSC_ENABLE", "OSC_IP", "OSC_PORT", "BASELINE_ENABLE"}
         assert critical.issubset(all_keys), f"Missing: {critical - all_keys}"
+
+
+class TestTimestampsAreNaiveUTC:
+    """Timeflux streams and the UI's events carry naive UTC timestamps.
+
+    A source with a tz-aware index cannot be compared with them: the motor
+    imagery graph stopped at the first calibration trial with the simulated
+    EEG and with every BrainFlow headset.
+    """
+
+    def test_eeg_simulator(self):
+        from unittest.mock import MagicMock
+        from nodes.eeg.simulator import EEGSimulator
+        sim = EEGSimulator(channels=["C3", "C4"], rate=250)
+        sim.o = MagicMock()
+        sim.update()
+        assert sim.o.data.index.tz is None
+
+    def test_ppg_simulator(self):
+        from unittest.mock import MagicMock
+        from nodes.physio.ppg import PPGSimulator
+        sim = PPGSimulator()
+        sim.o = MagicMock()
+        sim.update()
+        assert sim.o.data.index.tz is None
+
+    def test_no_source_builds_a_tz_aware_index(self):
+        from pathlib import Path
+        root = Path(__file__).parent.parent / "nodes"
+        for path in root.rglob("*.py"):
+            text = path.read_text()
+            assert "utc=True" not in text, path
+            for line in text.splitlines():
+                if 'Timestamp.now("UTC")' in line or "Timestamp.utcnow()" in line:
+                    assert "tz_localize(None)" in line, f"{path}: {line.strip()}"

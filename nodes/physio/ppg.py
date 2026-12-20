@@ -46,7 +46,7 @@ class PPGSimulator(Node):
 
     def update(self):
         samples = np.empty(self._chunk_samples)
-        now = pd.Timestamp.now("UTC")
+        now = pd.Timestamp.now("UTC").tz_localize(None)
         dt = 1.0 / self._sr
 
         for i in range(self._chunk_samples):
@@ -87,7 +87,7 @@ class EDASimulator(Node):
         df = pd.DataFrame(eda_signal, columns=['eda_signal'])
         
         # Create a datetime index with Timeflux's UTC
-        now = pd.Timestamp.now("UTC")
+        now = pd.Timestamp.now("UTC").tz_localize(None)
         df.index = pd.date_range(start=now, periods=len(eda_signal), freq='0.1ms')  
 
         # Output the EDA Signal
@@ -106,7 +106,7 @@ class ECGSimulator(Node):
         df = pd.DataFrame(ecg_signal, columns=['ecg_signal'])
         
         # Create a datetime index with Timeflux's UTC
-        now = pd.Timestamp.now("UTC")
+        now = pd.Timestamp.now("UTC").tz_localize(None)
         df.index = pd.date_range(start=now, periods=len(ecg_signal), freq='1ms')  
 
         # Output the ECG Signal

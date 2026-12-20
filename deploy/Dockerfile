@@ -3,6 +3,7 @@ FROM python:3.10-slim AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
+        git \
         pkg-config \
         libhdf5-dev \
         libzmq3-dev \
@@ -11,8 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
-COPY requirements.txt requirements-bitalino.txt ./
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt -r requirements-bitalino.txt
+COPY requirements.lock requirements-bitalino.txt ./
+RUN pip install --no-cache-dir --prefix=/install -r requirements.lock -r requirements-bitalino.txt
 
 # ── Stage 2: Runtime ────────────────────────────────────────────────────────
 FROM python:3.10-slim

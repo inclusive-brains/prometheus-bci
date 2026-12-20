@@ -162,7 +162,7 @@ class EEGSimulator(Node):
         self._sample_counter += n
 
         # Build output DataFrame
-        now = pd.Timestamp.now("UTC")
+        now = pd.Timestamp.now("UTC").tz_localize(None)  # naive UTC, like every Timeflux stream and the UI's events
         index = pd.date_range(
             start=now, periods=n,
             freq=pd.tseries.offsets.Milli(int(1000 / self._rate)),
