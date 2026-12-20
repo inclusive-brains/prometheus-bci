@@ -1,10 +1,9 @@
 """Meta's Universal Brain Model as a feature extractor, for the lab's classification experiment.
 
 The model turns each trial into an embedding; a logistic regression is fitted
-on the embeddings (a linear probe), the model itself staying frozen. It runs
-in an environment of its own:
+on the embeddings (a linear probe), the model itself staying frozen.
 
-    pip install -r requirements-foundation.txt     # needs NumPy 2: not the Timeflux environment
+    pip install -r requirements-foundation.txt     # Python 3.12 or later
 
 Code: MIT. Weights: CC BY-NC 4.0, downloaded from the Hugging Face Hub on first
 use. Their model card excludes inferring traits, mental states or health and

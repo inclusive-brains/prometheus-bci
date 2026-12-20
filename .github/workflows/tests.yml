@@ -25,3 +25,24 @@ jobs:
       # Timeflux and NeuroKit2 are mocked in tests/conftest.py: the suite needs no hardware.
       - run: pip install pytest numpy pandas scipy scikit-learn mne pyyaml matplotlib pyriemann tables
       - run: python -m pytest tests -q
+
+  # The real application, on the locked versions: simulated sensors, every stream,
+  # an SSVEP trial and a motor imagery calibration (scripts/smoke_test.py).
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: pip install -r requirements.lock
+      - run: python scripts/smoke_test.py

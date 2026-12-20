@@ -1,5 +1,3 @@
 # Optional: deep learning models for the classification pipelines (estimators/deep.py)
 braindecode>=1.0
 torch>=2.2
-# keep NumPy 1.x (see requirements.txt): install with  pip install -r requirements.txt -r requirements-deep.txt
-numpy<2

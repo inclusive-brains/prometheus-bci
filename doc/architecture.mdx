@@ -72,15 +72,18 @@ camera  ──► source graph ──► facial_metrics ────────
 
 ## Dependencies to keep in mind
 
-- NumPy stays below 2: `timeflux_dsp` 0.3.4 fails with NumPy 2. This also holds pyRiemann below 0.12 and MNE below 1.13.
-- `timeflux.nodes.lsl` cannot be imported with current pylsl; the project has its own `nodes/eeg/lsl_source.py`.
-- Optional sets: `requirements-bitalino.txt`, `requirements-deep.txt` (braindecode), `requirements-lab.txt` (MNE), `requirements-foundation.txt` (its own environment).
+- Install `requirements.lock`, the exact versions CI starts the application with. `requirements.txt` lists the direct dependencies; `make lock` resolves it again, `make smoke` checks the result.
+- Timeflux and `timeflux_dsp` come from tags of our forks, with four fixes not yet released upstream: NumPy 2, current pylsl, and the interpreter of the worker that trains models.
+- pandas stays below 3: Timeflux's event, epoch and ml nodes regress with it.
+- Every stream carries naive UTC timestamps, like the UI's events.
+- Optional sets: `requirements-bitalino.txt`, `requirements-deep.txt` (braindecode), `requirements-foundation.txt` (Meta's model, Python 3.12).
 
 ## Tests and checks
 
 ```bash
-python -m pytest tests -q          # no hardware needed
+python -m pytest tests -q          # unit tests, no hardware needed
+python scripts/smoke_test.py       # the real application, simulated sensors
 cd doc && npx mint broken-links    # the documentation
 ```
 
-CI runs the tests on Python 3.10 and 3.12.
+CI runs both on Python 3.10 and 3.12. The unit tests replace Timeflux by a stand-in; the smoke test is what runs the real nodes, graphs and broker.

@@ -41,7 +41,7 @@ Channels with a 10-20 name are kept as EEG and given their standard position; na
 | `--ssvep up=9,right=10.5` | Decode the events named as SSVEP targets with filter bank CCA |
 | `--ica` | Add an independent component analysis |
 | `--deep` | Add a [braindecode](/models) model to the classification |
-| `--foundation tiny` | Add Meta's Universal Brain Model as a linear probe (see below) |
+| `--foundation tiny` | Add Meta's Universal Brain Model as a linear probe (see below; Python 3.12) |
 | `--out`, `--open` | Report path; open it in the browser |
 
 ## The classification experiment
@@ -58,10 +58,9 @@ On the demo recording (PhysioNet EEG Motor Movement/Imagery, subject 1, left aga
 
 ## Foundation model
 
-`--foundation` uses Meta's [Universal Brain Model](https://github.com/facebookresearch/universal-brain) as a frozen feature extractor: each trial becomes an embedding, and a logistic regression is fitted on the embeddings. The package needs NumPy 2, which the Timeflux environment cannot have yet, so it runs in an environment of its own:
+`--foundation` uses Meta's [Universal Brain Model](https://github.com/facebookresearch/universal-brain) as a frozen feature extractor: each trial becomes an embedding, and a logistic regression is fitted on the embeddings. It needs Python 3.12 and installs in the application's environment:
 
 ```bash
-python -m venv .venv-foundation && source .venv-foundation/bin/activate
 pip install -r requirements-foundation.txt
 python -m lab --demo --foundation tiny
 ```

@@ -182,10 +182,12 @@ Then, install the application from the Git repository:
 ```bash
 git clone https://github.com/inclusive-brains/prometheus-bci.git
 cd prometheus-bci
-pip install -r requirements.txt
+pip install -r requirements.lock
 ```
 
-Python 3.10 to 3.12 are supported (CI runs the tests on both ends). The BITalino ECG is optional, because its Bluetooth dependency does not build everywhere: `pip install -r requirements-bitalino.txt` if you use one. The Docker images are still on Python 3.10.
+`requirements.lock` holds the exact versions the application is tested with: CI installs it and starts the real application on it (simulated sensors, every stream, an SSVEP trial, a motor imagery calibration). `requirements.txt` lists the direct dependencies; `make lock` resolves it again and `make smoke` runs that same check locally. Timeflux is installed from our branches until four fixes are released upstream.
+
+Python 3.10 to 3.12 are supported (CI runs the tests and starts the application on both ends). The BITalino ECG is optional, because its Bluetooth dependency does not build everywhere: `pip install -r requirements-bitalino.txt` if you use one. The Docker images are still on Python 3.10.
 
 ### Updating
 
@@ -198,7 +200,7 @@ Or manually:
 ```bash
 cd prometheus-bci
 git pull
-pip install -U -r requirements.txt
+pip install -r requirements.lock
 ```
 
 ### Running
@@ -407,7 +409,8 @@ prometheus-bci/
 ├── app.yaml                # Main Timeflux configuration
 ├── .env                    # Environment variables
 ├── Makefile                # Build & run automation
-├── requirements.txt        # Python dependencies
+├── requirements.txt        # Direct Python dependencies
+├── requirements.lock       # Exact, tested versions (what to install)
 ├── deploy/                 # Docker deployment files
 │   ├── Dockerfile          # Production container (multi-stage)
 │   ├── Dockerfile.test     # Test runner container

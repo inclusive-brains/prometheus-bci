@@ -158,13 +158,13 @@ class EmotionNode(Node):
         self._camera = SharedCamera.acquire(device)
         
         # Variables
-        self.previous_time = pd.Timestamp.utcnow()
+        self.previous_time = pd.Timestamp.now("UTC").tz_localize(None)
         self.fork_size = fork_size
         self.emotion_history = deque(maxlen=fork_size)
         self.emotion_order = ['angry', 'disgust', 'fear', 'happy', 'sad', 'surprise', 'neutral']
 
     def update(self):
-        current_time = pd.Timestamp.utcnow()
+        current_time = pd.Timestamp.now("UTC").tz_localize(None)
         ret, frame = self._camera.read(self)
         if not ret:
             self.logger.error("Error: Unable to capture image.")
