@@ -4,7 +4,8 @@ timeflux>=0.15.0
 timeflux_ui>=0.5.2
 timeflux_dsp>=0.3.3
 timeflux_openbci>=0.4.0
-pyriemann>=0.3.0
+# pyriemann 0.12 needs NumPy 2 (its oas covariance, the one motor imagery uses, fails on NumPy 1)
+pyriemann>=0.11,<0.12
 sounddevice>=0.4.6
 neurokit2>=0.2.7
 opencv-python==4.9.0.80

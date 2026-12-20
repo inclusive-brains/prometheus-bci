@@ -1,0 +1,91 @@
+---
+title: "Offline lab"
+description: "Import an EEG recording and get a report of visualizations and experiments, built on MNE-Python"
+---
+
+The lab takes a recording and writes one HTML report: what is in the file, how clean it is, what the platform's metrics say about it, and how well its decoders separate the events it contains. Nothing needs to be running and no headset is needed.
+
+```bash
+pip install -r requirements-lab.txt
+make lab FILE=recording.edf            # or: python -m lab recording.edf --open
+python -m lab --demo --open            # a public motor imagery recording
+```
+
+The report goes to `lab_reports/<recording>.html`.
+
+## What it reads
+
+- Any format MNE reads: EDF, BDF, BrainVision, EEGLAB, FIF, GDF, CNT...
+- Prometheus sessions, the `.hdf5` files the application records in `data/`: the `/eeg/raw` stream in microvolts, and `/events` as annotations.
+
+Channels with a 10-20 name are kept as EEG and given their standard position; names such as `EEG Fp1-REF` are recognized.
+
+## What the report contains
+
+| Section | Content |
+|---|---|
+| Overview | Duration, sampling rate, channels, events. Amplitude and mains noise per channel, with flat and noisy channels flagged and left out of what follows |
+| Signal and spectrum | Traces and power spectral density |
+| Spectrum | Scalp maps of relative power in each band |
+| Metrics | The platform's [EEG indices](/metrics) on sliding 10 s windows, with the events marked, and their summary |
+| Evoked | The average response to each event type |
+| Experiments | Cross-validated accuracy of the application's decoder against a classical one on the recording's events; SSVEP decoding when frequencies are given |
+| Independent components | With `--ica` |
+
+## Options
+
+| Option | Effect |
+|---|---|
+| `--classes LEFT,RIGHT` | Event types to classify (default: those with 10 trials or more) |
+| `--tmin`, `--tmax` | Epoch after each event, in seconds (default 0.5 to 2.5) |
+| `--ssvep up=9,right=10.5` | Decode the events named as SSVEP targets with filter bank CCA |
+| `--ica` | Add an independent component analysis |
+| `--deep` | Add a [braindecode](/models) model to the classification |
+| `--foundation tiny` | Add Meta's Universal Brain Model as a linear probe (see below) |
+| `--out`, `--open` | Report path; open it in the browser |
+
+## The classification experiment
+
+Epochs are cut after each event, band-passed between 8 and 30 Hz, and each pipeline is cross-validated within the recording:
+
+- covariances, tangent space, logistic regression: the application's motor imagery pipeline;
+- CSP and linear discriminant analysis: the classical reference;
+- optionally a braindecode network and a foundation model.
+
+Cross-validation within one recording says how separable these trials are, not how a model trained today will do tomorrow.
+
+On the demo recording (PhysioNet EEG Motor Movement/Imagery, subject 1, left against right hand, 45 trials, 64 channels at 160 Hz), the application's pipeline reaches 0.76 ± 0.22 and CSP with LDA 0.60 ± 0.05, for a chance level of 0.51. One subject and 45 trials: an illustration, not a benchmark.
+
+## Foundation model
+
+`--foundation` uses Meta's [Universal Brain Model](https://github.com/facebookresearch/universal-brain) as a frozen feature extractor: each trial becomes an embedding, and a logistic regression is fitted on the embeddings. The package needs NumPy 2, which the Timeflux environment cannot have yet, so it runs in an environment of its own:
+
+```bash
+python -m venv .venv-foundation && source .venv-foundation/bin/activate
+pip install -r requirements-foundation.txt
+python -m lab --demo --foundation tiny
+```
+
+On the demo recording, with the embeddings averaged over time and kept per channel:
+
+| Decoder | Accuracy |
+|---|---|
+| The application's pipeline | 0.78 ± 0.23 |
+| CSP, LDA | 0.62 ± 0.05 |
+| Universal Brain Model tiny, linear probe | 0.64 ± 0.16 |
+| Universal Brain Model small, linear probe | 0.62 ± 0.05 |
+
+So on 45 trials of one subject, a linear probe on the frozen model does about as well as CSP and less well than the Riemannian pipeline. Averaging the embeddings over channels too brings it to chance (0.56): left against right is a matter of where on the scalp. The model was pretrained on 8 s windows and is probed here on 2 s; fine-tuning it, the `base` size and more trials are the things to try next.
+
+Its code is MIT and its weights CC BY-NC 4.0, downloaded on first use. Its model card excludes inferring traits, mental states or health, and any decision about an individual: the lab only uses it to compare decoders on recorded trials.
+
+## Use it from Python
+
+```python
+from lab import io, report, analyses
+
+raw = io.load("recording.edf")                 # an mne.io.Raw
+table, figure = analyses.quality(raw)
+indices, figure = analyses.indices_over_time(raw)
+results = report.build(raw, "lab_reports/recording.html", classes=["LEFT", "RIGHT"])
+```

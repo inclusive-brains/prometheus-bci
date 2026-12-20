@@ -22,7 +22,14 @@
           "devices",
           "paradigms",
           "metrics",
-          "models"
+          "models",
+          "lab"
+        ]
+      },
+      {
+        "group": "Development",
+        "pages": [
+          "architecture"
         ]
       },
       {

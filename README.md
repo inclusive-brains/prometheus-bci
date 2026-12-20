@@ -10,6 +10,11 @@
 
 Prometheus BCI is an advanced platform for the collection and analysis of multimodal data, designed to support applications in neuroscience, biofeedback, and brain-computer interfaces (BCIs), based on Timeflux. It processes data from various devices and sensors — EEG, PPG, ECG, and camera — converting raw input into actionable metrics and insights for cognitive and physiological analysis.
 
+It works in two modes:
+
+- **Online**, in real time: the application reads a headset, a heart sensor and a camera, computes metrics as the signals arrive, and turns mental commands, blinks, facial expressions and gaze (SSVEP, c-VEP) into actions.
+- **Offline**, in the **lab**: import a recording, whether made by the application or by any other system, and get a report of visualizations and experiments. It is where metrics and decoders are tried and compared before they are trusted online. See [Offline lab](#offline-lab).
+
 ---
 
 ## A Tribute to Nathalie and Pierre
@@ -71,6 +76,9 @@ Let's advance open science and BCI innovation together!
 
 5. **Exoskeleton & Robotic Arm Control**
    *Integrates EEG and facial signals for robotic exoskeleton and robotic arm control, including for users with limited mobility.*
+
+6. **Offline Lab**
+   *Import any EEG recording (EDF, BDF, BrainVision, EEGLAB, FIF, or a recorded session) and get a report: signal quality, spectra, scalp maps, metrics over time, decoder benchmarks. Built on MNE-Python.*
 
 ## Installation
 
@@ -417,6 +425,8 @@ prometheus-bci/
 │   ├── classification/     # Motor imagery & blink detection
 │   ├── metrics/            # EEG, PPG, multimodal metrics
 │   └── output/             # Debug & OSC output
+├── lab/                    # Offline lab: reports from EEG recordings (MNE-Python)
+├── doc/                    # Documentation site (Mintlify)
 ├── tests/                  # Unit & regression tests (pytest)
 ├── ui/                     # Web interfaces (vanilla JS + Web Components)
 │   ├── common/             # Shared design system & nav component (source of truth)
@@ -429,6 +439,21 @@ prometheus-bci/
 ├── data/                   # Recorded sessions (HDF5)
 └── logs/                   # Application logs
 ```
+
+## Offline lab
+
+The offline side of the platform: what is recorded online, or anywhere else, is studied here. Import a recording (EDF, BDF, BrainVision, EEGLAB, FIF, or a session recorded by the application) and get an HTML report: signal quality, spectra and scalp maps, the platform's metrics over time, and the accuracy of its decoders on the recording's events. Built on MNE-Python.
+
+```bash
+pip install -r requirements-lab.txt
+make lab FILE=recording.edf      # or: python -m lab --demo --open
+```
+
+The same code computes the metrics online and in the lab (`nodes/eeg/indices.py`), and the decoders benchmarked in the lab are the ones the application runs (`estimators/`): what is measured offline is what runs online. On a public motor imagery recording (PhysioNet, one subject, 45 trials), the application's pipeline reaches 0.76 to 0.78 against 0.60 to 0.62 for CSP with LDA.
+
+See [doc/lab.mdx](doc/lab.mdx).
+
+---
 
 ## Documentation
 

@@ -6,7 +6,7 @@ PYTHON_VERSION = 3.12
 APP_CONFIG = app.yaml
 PORT = 8002
 
-.PHONY: help install setup run clean update logs config \
+.PHONY: help install setup run clean update logs config lab \
        docker-build docker-run docker-run-hw docker-stop docker-test docker-logs
 
 help: ## Show this help
@@ -41,6 +41,9 @@ run: config ## Configure, then launch the Timeflux application
 
 clean: ## Remove the conda environment
 	conda env remove -y --name $(ENV_NAME)
+
+lab: ## Offline lab: a report from an EEG recording (make lab FILE=recording.edf)
+	@python3 -m lab $(if $(FILE),$(FILE),--demo) --open
 
 logs: ## Show the latest log file
 	@ls -t logs/*.log 2>/dev/null | head -1 | xargs cat 2>/dev/null || echo "No log found"

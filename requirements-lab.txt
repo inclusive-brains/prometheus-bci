@@ -1,0 +1,5 @@
+# Offline lab (python -m lab): reports from EEG recordings
+# MNE 1.13 needs NumPy 2, which timeflux_dsp does not support yet (see requirements.txt)
+mne<1.13
+matplotlib>=3.7
+numpy<2

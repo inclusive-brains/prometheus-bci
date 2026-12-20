@@ -1,0 +1,86 @@
+---
+title: "Architecture"
+description: "How the application is put together: graphs, topics, nodes and pages"
+---
+
+Prometheus BCI is a [Timeflux](https://timeflux.io) application. Timeflux runs **graphs**: each graph is a list of **nodes** connected by edges, executed at a fixed rate in its own process. Graphs exchange data through a ZeroMQ broker, by publishing and subscribing to **topics**. Web pages talk to the UI graph over a WebSocket.
+
+```
+headset ──► source graph ──► eeg_raw, eeg_filtered ──┬─► metric graphs ──► eeg_indices, hrv_indices...
+heart   ──► source graph ──► heart_peaks ────────────┤
+camera  ──► source graph ──► facial_metrics ─────────┼─► classification graphs ──► model, vep
+                                                     └─► UI graph ◄──► web pages (events)
+```
+
+## Files
+
+| Path | What it holds |
+|---|---|
+| `app.yaml` | The graphs to load (chosen from `.env` with Jinja), the broker, the recorder, the UI graph with its routes and page settings |
+| `graphs/sources/` | One graph per device: reads it, filters it, publishes its topics |
+| `graphs/metrics/` | EEG, heart and multimodal metrics |
+| `graphs/classification/` | Motor imagery and blinks; SSVEP and c-VEP |
+| `nodes/` | The project's own nodes (Python classes with an `update` method) |
+| `estimators/` | scikit-learn style estimators used by the classification graphs |
+| `ui/` | One folder per page: `index.html` and `assets/` |
+| `lab/` | The [offline lab](/lab) |
+| `scripts/setup_ui.py` | The configuration page that writes `.env` |
+| `tests/` | The test suite, which needs no hardware |
+
+## Topics
+
+| Topic | Published by | Content |
+|---|---|---|
+| `eeg_raw`, `eeg_filtered` | EEG source graph | Samples, one column per channel, microvolts; `meta["rate"]` |
+| `eeg_bandpower`... | EEG source graph | Band powers for the signal pages |
+| `heart_peaks` | `graphs/metrics/ppg.yaml` or the Polar H10 graph | One row per heartbeat |
+| `hrv_indices`, `hrv_data`, `ppg_*_metric` | `graphs/metrics/hrv.yaml` | Heart rate variability |
+| `eeg_indices`, `eeg_indices_rest`, `eeg_*_metric` | `graphs/metrics/eeg.yaml` | EEG metrics, raw and against the resting baseline |
+| `facial_metrics`, `facial_blendshapes`, `facial_emotions` | Camera graph | Face measures |
+| `multimodal_*` | `graphs/metrics/multimodal.yaml` | Weighted combinations |
+| `events` | UI graph | What the pages send: trial markers, baseline start and end, settings |
+| `model` | Motor imagery graph | Predictions and training state |
+| `vep` | `graphs/classification/vep.yaml` | SSVEP and c-VEP predictions |
+
+## Conventions
+
+- **Units.** EEG is in microvolts in the streams. MNE works in volts: the lab converts.
+- **Channel names.** 10-20 names. Metrics and decoders find their sites from the names (`nodes/eeg/indices.py`, `site()`); a metric whose sites are missing gives no value and does not stop its graph.
+- **Events.** A row with a `label` and a JSON `data`. Pages send them with `io.event(label, data)`; nodes read them on an `events` input.
+- **Time.** Samples carry their own timestamps. Nodes that match two streams do it by time, or by arrival when the clocks differ (`nodes/metrics/baseline.py`).
+- **Settings.** `.env`, written by the configuration page and validated against its schema. The two settings pages keep a copy of the schema each; a test compares them.
+
+## Adding things
+
+<AccordionGroup>
+  <Accordion title="A node">
+    A class deriving from `timeflux.core.node.Node` in `nodes/`, with `__init__` for its parameters and `update` reading `self.i.data` and writing `self.o.data`. Keep the computation in a plain function next to the class, so that it can be tested without Timeflux, and add its test in `tests/`.
+  </Accordion>
+  <Accordion title="A metric">
+    Its formula in a function, its node in a metrics graph, a `BaselineNormalize` before its publisher if it should be read against rest, and its entry in [Metrics](/metrics): formula, sites, window, reference, limits.
+  </Accordion>
+  <Accordion title="A headset">
+    See [Devices](/devices).
+  </Accordion>
+  <Accordion title="A page">
+    A folder in `ui/` with `index.html` and `assets/`, its route in `app.yaml`, its link in `ui/common/assets/js/nav-sidebar.js`, its folder in the `sync-ui` list of the `Makefile`, then `make sync-ui`. Wrap the page script in its own scope: `timeflux.js` defines global functions such as `sleep`. A topic the page reads must be in the UI graph's subscriptions and edges in `app.yaml`.
+  </Accordion>
+  <Accordion title="A paradigm">
+    A decoder in `estimators/`, a node feeding it from the streams and the events, a graph, a page, and its section in [Paradigms](/paradigms).
+  </Accordion>
+</AccordionGroup>
+
+## Dependencies to keep in mind
+
+- NumPy stays below 2: `timeflux_dsp` 0.3.4 fails with NumPy 2. This also holds pyRiemann below 0.12 and MNE below 1.13.
+- `timeflux.nodes.lsl` cannot be imported with current pylsl; the project has its own `nodes/eeg/lsl_source.py`.
+- Optional sets: `requirements-bitalino.txt`, `requirements-deep.txt` (braindecode), `requirements-lab.txt` (MNE), `requirements-foundation.txt` (its own environment).
+
+## Tests and checks
+
+```bash
+python -m pytest tests -q          # no hardware needed
+cd doc && npx mint broken-links    # the documentation
+```
+
+CI runs the tests on Python 3.10 and 3.12.

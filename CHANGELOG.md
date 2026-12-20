@@ -10,6 +10,7 @@ The first release since the open-source one (0.1.0, July 2025).
 - **Headsets**: Muse S Athena, Neurosity Notion 1 and 2 and Crown, g.tec Unicorn, BrainBit, OpenBCI Galea, PiEEG through BrainFlow; any EEG stream on LSL (`EEG_DEVICE=lsl`); Polar H10 chest strap for heartbeats.
 - **Metrics from the literature**: EEG engagement, workload, fatigue, theta/beta, frontal alpha asymmetry, posterior alpha and its peak frequency; one-minute HRV (RMSSD, SDNN, pNN50, Baevsky's stress index); PERCLOS and blink rate from the camera. Each with its formula, reference and limits in the documentation.
 - **Resting baseline**: once recorded, metrics are expressed against the person's own rest.
+- **Offline lab** (`python -m lab`): import a recording, get a report of visualizations and experiments, built on MNE-Python; Meta's Universal Brain Model as an optional linear probe.
 - **braindecode bridge**: any braindecode model as a step of the classification pipeline (optional).
 - **Documentation**: a Mintlify site in `doc/`.
 - **Python 3.12** supported and the default; tests run on 3.10 and 3.12 in CI.
@@ -35,7 +36,7 @@ The first release since the open-source one (0.1.0, July 2025).
 ### Changed
 
 - `timeflux_bitalino` is optional (`requirements-bitalino.txt`).
-- NumPy is kept below 2: `timeflux_dsp` 0.3.4 fails with NumPy 2.
+- NumPy is kept below 2: `timeflux_dsp` 0.3.4 fails with NumPy 2. pyRiemann is kept below 0.12 and MNE below 1.13 for the same reason.
 - `next-developpements.md` is now `ROADMAP.md`.
 
 ### Known limits

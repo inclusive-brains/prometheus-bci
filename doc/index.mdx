@@ -20,6 +20,10 @@ Prometheus BCI collects EEG, heart and camera signals, computes metrics from the
   </Card>
 </CardGroup>
 
+## Online and offline
+
+**Online**, the application reads the sensors in real time, computes metrics and turns commands into actions. **Offline**, the [lab](/lab) takes a recording, from the application or from any other system, and reports on it: signal quality, spectra, metrics over time, and how well the decoders separate its events. The same code computes the metrics in both, and the decoders compared in the lab are the ones the application runs.
+
 ## How it works
 
 Signals enter through a source graph (one per device), are filtered, and are published on topics. Metric graphs, classifiers and the web interfaces subscribe to those topics. Everything is a [Timeflux](https://timeflux.io) graph described in YAML: `app.yaml` picks the graphs from the `.env` settings.

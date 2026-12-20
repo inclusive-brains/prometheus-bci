@@ -4,7 +4,7 @@ Both take epochs shaped (trials, channels, times), in uV or any unit, that
 start when the stimulation starts.
 
 SSVEPClassifier needs no calibration: canonical correlation between the EEG
-and sine and cosine references at each target frequency (Lin et al., 2007),
+and sine and cosine references at each target frequency (Lin et al., 2006),
 over a filter bank whose sub-bands weigh the harmonics (FBCCA, Chen et al.,
 2015).
 
