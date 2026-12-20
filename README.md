@@ -272,7 +272,7 @@ make config
 | WARMUP_BLINK        | Path to warmup data for blink detection (optional)                                                    | *(disabled)*  |
 | WARMUP_MOTOR        | Path to warmup data for motor imagery (optional)                                                      | *(disabled)*  |
 | MODEL_BLINK         | Pre-computed blink model (skips training if set)                                                      | *(disabled)*  |
-| MODEL_MOTOR         | Pre-computed motor model (skips training if set)                                                      | *(disabled)*  |
+| MODEL_MOTOR         | Motor imagery model saved by `python -m lab train` (no calibration if set)                                                      | *(disabled)*  |
 | TIMEFLUX_LOG_FILE   | Log file path pattern                                                                                 | ./logs/%Y%m%d-%H%M%S.log |
 | TIMEFLUX_DATA_PATH  | Directory for recorded data                                                                           | ./data        |
 
@@ -364,11 +364,14 @@ Raw EEG data and calibration events are recorded in HDF5 format in the `data` di
 ## AI Models
 
 ### Motor Imagery
-1. **Segment** EEG -> 900ms windows (100ms step)
-2. **Covariance Matrix** -> Tangent space projection (Riemannian geometry)
-3. **Classification** -> Logistic regression
-4. **Decision** -> Probability buffer -> prediction if >75%
-5. **Refractory period** 1.5s
+1. **Channels** over the sensorimotor cortex (central sites), 8-30 Hz
+2. **Segment** EEG -> 2 s windows (100 ms step); for calibration, 0.5 to 2.5 s after the cue
+3. **Covariance matrix** -> recentering by the session's mean -> tangent space projection (Riemannian geometry)
+4. **Classification** -> logistic regression
+5. **Decision** -> probability buffer -> prediction if >75%
+6. **Refractory period** 2 s
+
+A model trained on earlier sessions (`python -m lab train`, then `MODEL_MOTOR`) predicts from the start of a session, without calibration: see [doc/paradigms.mdx](doc/paradigms.mdx).
 
 ### Blinks
 1. **Segment** EEG -> 1500ms windows (200ms step)
@@ -452,7 +455,7 @@ pip install -r requirements-lab.txt
 make lab FILE=recording.edf      # or: python -m lab --demo --open
 ```
 
-The same code computes the metrics online and in the lab (`nodes/eeg/indices.py`), and the decoders benchmarked in the lab are the ones the application runs (`estimators/`): what is measured offline is what runs online. On a public motor imagery recording (PhysioNet, one subject, 45 trials), the application's pipeline reaches 0.76 to 0.78 against 0.60 to 0.62 for CSP with LDA.
+The same code computes the metrics online and in the lab (`nodes/eeg/indices.py`), and the decoders benchmarked in the lab are the ones the application runs (`estimators/`): what is measured offline is what runs online. The lab is also where the motor imagery model is trained from recorded sessions, to be used online without calibration (`python -m lab train`).
 
 See [doc/lab.mdx](doc/lab.mdx).
 

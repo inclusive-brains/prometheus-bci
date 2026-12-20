@@ -80,8 +80,9 @@ def test_prometheus_session_roundtrip(tmp_path):
     pytest.importorskip("tables")
     index = pd.date_range("2026-01-01 10:00:00", periods=RATE * 20, freq=pd.Timedelta(seconds=1 / RATE))
     eeg = pd.DataFrame(np.random.default_rng(0).normal(0, 10, (len(index), 3)), index=index, columns=["C3", "Cz", "C4"])
-    events = pd.DataFrame({"label": ["trial_begins", "trial_begins"], "data": ["{}", "{}"]},
-                          index=[index[0] + pd.Timedelta(seconds=5), index[0] + pd.Timedelta(seconds=12)])
+    events = pd.DataFrame({"label": ["trial_begins", "trial_ends", "ssvep_trial", "baseline_begins"],
+                           "data": ['{"id": "LEFT", "message": ""}', None, '{"target": "up", "phase": "test"}', None]},
+                          index=[index[0] + pd.Timedelta(seconds=s) for s in (5, 6, 12, 15)])
     path = tmp_path / "session.hdf5"
     with pd.HDFStore(str(path)) as store:
         store.append("/eeg/raw", eeg)
@@ -89,8 +90,9 @@ def test_prometheus_session_roundtrip(tmp_path):
     raw = io.load(path)
     assert raw.ch_names == ["C3", "Cz", "C4"] and raw.info["sfreq"] == RATE
     assert np.allclose(raw.get_data() * 1e6, eeg.to_numpy().T)
-    assert list(raw.annotations.description) == ["trial_begins", "trial_begins"]
-    assert raw.annotations.onset == pytest.approx([5.0, 12.0], abs=0.01)
+    # a trial is named by its class or its target, so that the lab can tell LEFT from RIGHT
+    assert list(raw.annotations.description) == ["LEFT", "trial_ends", "ssvep:up", "baseline_begins"]
+    assert raw.annotations.onset == pytest.approx([5.0, 6.0, 12.0, 15.0], abs=0.01)
 
 
 def test_command_line(tmp_path, capsys):
@@ -100,3 +102,45 @@ def test_command_line(tmp_path, capsys):
     assert main([str(path), "--out", str(tmp_path / "r.html"), "--classes", "LEFT,RIGHT"]) == 0
     assert (tmp_path / "r.html").exists()
     assert "accuracy" in capsys.readouterr().out
+
+
+class TestMotorModel:
+    """python -m lab train: the application's pipeline, fitted offline and saved."""
+
+    def test_settings_come_from_the_graph(self):
+        from lab import motor
+        config = motor.settings()
+        assert config["regions"] == ["central"] and config["band"] == (8, 30)
+        assert (config["offset"], config["length"]) == (0.5, 2.0)
+        assert [step["class"] for step in config["steps"]] == ["Transpose", "Covariances", "Recenter", "TangentSpace", "LogisticRegression"]
+
+    def test_epochs_are_what_the_online_pipeline_receives(self):
+        from lab import motor
+        X, y, channels = motor.epochs(_recording(seconds=80, trials=8))
+        assert channels == ["C3", "Cz", "C4"]
+        assert X.shape == (16, 2 * RATE, 3)  # trials, times, channels: before the graph's Transpose
+        assert set(y) == {"LEFT", "RIGHT"}
+
+    def test_a_saved_model_predicts_another_session(self, tmp_path):
+        import joblib
+        from lab import motor
+        out = tmp_path / "models" / "motor.joblib"
+        _, summary = motor.train([_recording(seed=0), _recording(seed=1)], out)
+        assert summary["sessions"] == 2 and summary["trials"] == 64 and summary["classes"] == ["LEFT", "RIGHT"]
+        model = joblib.load(out)
+        X, y, _ = motor.epochs(_recording(seed=7))
+        assert model.predict_proba(X).shape == (32, 2)
+        assert (model.predict(X) == y).mean() >= 0.85
+
+    def test_one_class_is_refused(self):
+        from lab import motor
+        raw = _recording(seconds=60, trials=6)
+        with pytest.raises(ValueError, match="two classes"):
+            motor.epochs(raw, classes=["LEFT"])
+
+    def test_command_line(self, tmp_path, capsys):
+        from lab.__main__ import main
+        path = tmp_path / "s_raw.fif"
+        _recording(seconds=80, trials=8).save(path, verbose="error")
+        assert main(["train", str(path), "--out", str(tmp_path / "m.joblib")]) == 0
+        assert (tmp_path / "m.joblib").exists() and "MODEL_MOTOR" in capsys.readouterr().out

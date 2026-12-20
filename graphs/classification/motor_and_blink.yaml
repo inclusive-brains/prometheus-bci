@@ -7,17 +7,35 @@ graphs:
     class: Sub
     params:
       topics: [ eeg_filtered, events ]
+  # Motor imagery is read over the sensorimotor cortex, in the mu and beta bands,
+  # once the cue has been seen: channels over central sites, 8-30 Hz, from 0.5 s
+  # after the cue. The first 0.9 s on every channel between 0.1 and 40 Hz, as
+  # before, mostly decoded the reaction to the cue (doc/paradigms.mdx).
+  # The lab reads these settings to train models offline (lab/motor.py).
+  - id: select
+    module: nodes.eeg.select
+    class: SelectSites
+    params:
+      regions: [central]
+  - id: band
+    module: timeflux_dsp.nodes.filters
+    class: IIRFilter
+    params:
+      filter_type: bandpass
+      frequencies: [8, 30]
+      order: 3
   - id: epoch
     module: timeflux.nodes.epoch
     class: Samples
     params:
       trigger: trial_begins
-      length: 0.9
+      offset: 0.5
+      length: 2.0
   - id: window
     module: timeflux.nodes.window
     class: Slide
     params:
-      length: 0.9
+      length: 2.0   # as the training epochs: Timeflux's Pipeline refuses windows of another shape
       step: 0.1
   - id: classification
     module: timeflux.nodes.ml
@@ -28,6 +46,10 @@ graphs:
       event_start_accumulation: motor-training_begins
       event_stop_accumulation: motor-training_ends
       event_start_training: motor-training_ends
+      {% if MODEL_MOTOR %}
+      # A model trained before (python -m lab train): no calibration, predictions from the start
+      model: "{{ MODEL_MOTOR }}"
+      {% else %}
       steps:
         - module: timeflux.estimators.transformers.shape
           class: Transpose
@@ -37,6 +59,10 @@ graphs:
           class: Covariances
           args:
             estimator: oas
+        # Recentering by the session's own mean, learnt as windows arrive: what makes
+        # a model usable from one session, or one person, to the next
+        - module: estimators.alignment
+          class: Recenter
         - module: pyriemann.tangentspace
           class: TangentSpace
           args:
@@ -53,6 +79,7 @@ graphs:
           # L2 penalty, scikit-learn's default: naming it is an error since scikit-learn 1.8
           args:
             solver: lbfgs
+      {% endif %}
   # - id: predict
   #   module: nodes.classification.bayesian
   #   class: Accumulate
@@ -80,8 +107,12 @@ graphs:
   #   class: Display
   edges:
     - source: sub:eeg_filtered
+      target: select
+    - source: select
+      target: band
+    - source: band
       target: epoch
-    - source: sub:eeg_filtered
+    - source: band
       target: window
     - source: sub:events
       target: epoch:events

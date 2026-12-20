@@ -48,13 +48,13 @@ Channels with a 10-20 name are kept as EEG and given their standard position; na
 
 Epochs are cut after each event, band-passed between 8 and 30 Hz, and each pipeline is cross-validated within the recording:
 
-- covariances, tangent space, logistic regression: the application's motor imagery pipeline;
+- covariances, tangent space, logistic regression, as in the application's motor imagery pipeline;
 - CSP and linear discriminant analysis: the classical reference;
 - optionally a braindecode network and a foundation model.
 
-Cross-validation within one recording says how separable these trials are, not how a model trained today will do tomorrow.
+The filter is causal, as online: a zero-phase filter looks into the future and flatters offline scores. The cross-validation is repeated ten times, because one shuffled split moves the score by 0.1 or more on a few dozen trials, and the report gives the score a classifier guessing at random would stay under 95% of the time (the binomial threshold of [Combrisson & Jerbi, 2015](https://doi.org/10.1016/j.jneumeth.2015.01.010), who also recommend permutation tests). Cross-validation within one recording says how separable these trials are, not how a model trained today will do tomorrow.
 
-On the demo recording (PhysioNet EEG Motor Movement/Imagery, subject 1, left against right hand, 45 trials, 64 channels at 160 Hz), the application's pipeline reaches 0.76 ± 0.22 and CSP with LDA 0.60 ± 0.05, for a chance level of 0.51. One subject and 45 trials: an illustration, not a benchmark.
+On the demo recording (PhysioNet EEG Motor Movement/Imagery, subject 1, left against right hand, 45 trials, 64 channels at 160 Hz), covariances with tangent space and logistic regression reach 0.74 ± 0.02 and CSP with LDA 0.73 ± 0.06, for a chance level of 0.51 and a threshold of 0.62. The two do equally well here; one subject and 45 trials are an illustration, not a benchmark.
 
 ## Foundation model
 
@@ -69,14 +69,22 @@ On the demo recording, with the embeddings averaged over time and kept per chann
 
 | Decoder | Accuracy |
 |---|---|
-| The application's pipeline | 0.78 ± 0.23 |
-| CSP, LDA | 0.62 ± 0.05 |
-| Universal Brain Model tiny, linear probe | 0.64 ± 0.16 |
-| Universal Brain Model small, linear probe | 0.62 ± 0.05 |
+| Covariances, tangent space, logistic regression | 0.74 ± 0.02 |
+| CSP, LDA | 0.73 ± 0.06 |
+| Universal Brain Model tiny, linear probe | 0.65 ± 0.03 |
+| Universal Brain Model small, linear probe | 0.60 ± 0.05 |
 
-So on 45 trials of one subject, a linear probe on the frozen model does about as well as CSP and less well than the Riemannian pipeline. Averaging the embeddings over channels too brings it to chance (0.56): left against right is a matter of where on the scalp. The model was pretrained on 8 s windows and is probed here on 2 s; fine-tuning it, the `base` size and more trials are the things to try next.
+So on 45 trials of one subject, a linear probe on the frozen model is above chance for the tiny size (threshold 0.62) and below the two classical decoders. Averaging the embeddings over channels too brings it to chance (0.51): left against right is a matter of where on the scalp. The model was pretrained on 8 s windows and is probed here on 2 s; fine-tuning it, the `base` size and more trials are the things to try next.
 
 Its code is MIT and its weights CC BY-NC 4.0, downloaded on first use. Its model card excludes inferring traits, mental states or health, and any decision about an individual: the lab only uses it to compare decoders on recorded trials.
+
+## Train a model for the application
+
+```bash
+python -m lab train data/session1.hdf5 data/session2.hdf5 --out models/motor.joblib
+```
+
+trains the application's motor imagery pipeline on recorded sessions, each recentered by its own mean, with the channels, band and epoch of the application's graph. With `MODEL_MOTOR=./models/motor.joblib`, the next session predicts from the start, without calibration (see [Paradigms](/paradigms)).
 
 ## Use it from Python
 

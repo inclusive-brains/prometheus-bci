@@ -8,7 +8,9 @@ loaded), then, through the broker, as a page would:
   1. waits for every stream the pages rely on;
   2. sends an SSVEP trial and waits for the decoder's answer;
   3. runs a short motor imagery calibration and waits for the trained model's predictions;
-  4. fails on any error in the application's log.
+  4. fails on any error in the application's log;
+  5. trains a motor imagery model offline (python -m lab train), starts the application again
+     with MODEL_MOTOR, and waits for predictions without any calibration.
 Exit code 0 when everything passes. Used by CI on the locked dependencies
 (requirements.lock): it is what tells that a set of versions really runs.
 """
@@ -32,13 +34,20 @@ IGNORED_LOG_LINES = ("falling behind",)
 class App:
     """The application in its own process group, and a client on its broker."""
 
-    def __init__(self, workdir):
+    runs = 0
+
+    def __init__(self, workdir, **settings):
         import zmq
+
+        App.runs += 1
+        workdir = workdir / f"run{App.runs}"  # each start has its own logs
+        (workdir / "data").mkdir(parents=True)
 
         # .env gives the other settings: Timeflux does not let it override what is already set here
         env = dict(os.environ, EEG_DEVICE="dummy", PPG_DEVICE="fake", CAMERA_ENABLE="false", VEP_ENABLE="true",
                    OSC_ENABLE="false", BASELINE_ENABLE="false", ECG="",
                    TIMEFLUX_LOG_FILE=str(workdir / "app.log"), TIMEFLUX_DATA_PATH=str(workdir / "data"))
+        env.update(settings)
         # Timeflux trains models in a child process started as "python": make that this interpreter
         env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
         self.log = workdir / "app.log"
@@ -113,6 +122,28 @@ class App:
         self.output.close()
 
 
+def saved_model(path):
+    """A motor imagery model for the simulated headset, trained offline as `python -m lab train` does."""
+    import mne
+    import numpy as np
+
+    sys.path.insert(0, str(ROOT))
+    from lab import io, motor
+
+    rate, channels = 250, ["Fp1", "Fp2", "F3", "Fz", "F4", "C1", "Cz", "C2", "P3", "Pz", "P4", "O1", "Oz", "O2"]
+    rng = np.random.default_rng(0)
+    data = rng.normal(0, 5, (len(channels), rate * 70))
+    onsets = [3 + 3.2 * k for k in range(20)]
+    labels = [("LEFT", "RIGHT")[k % 2] for k in range(20)]
+    t = np.arange(data.shape[1]) / rate
+    for onset, label in zip(onsets, labels):
+        on = (t >= onset) & (t < onset + 3)
+        data[channels.index("C1" if label == "LEFT" else "C2"), on] += 8 * np.sin(2 * np.pi * 11 * t[on])
+    raw = mne.io.RawArray(data * 1e-6, mne.create_info(channels, rate, "eeg"), verbose="error")
+    raw.set_annotations(mne.Annotations(onsets, [0.0] * 20, labels))
+    motor.train([io.prepare(raw)], path)
+
+
 def run():
     failures = []
 
@@ -123,7 +154,6 @@ def run():
 
     with tempfile.TemporaryDirectory() as tmp:
         workdir = Path(tmp)
-        (workdir / "data").mkdir()
         app = App(workdir)
         try:
             print("1. Streams", flush=True)
@@ -132,6 +162,7 @@ def run():
                 check(stream, app.rows.get(stream, 0) > 0, f"{app.rows.get(stream, 0)} rows")
 
             print("2. SSVEP trial", flush=True)
+            app.listen(3)  # let every graph fill its buffers, as a person opening the page would
             app.send("ssvep_trial", {"target": "up", "phase": "test"})
             answered = app.listen(8, until=lambda: any(label == "ssvep_prediction" for _, label, _ in app.events))
             answer = next((d for _, label, d in app.events if label == "ssvep_prediction"), None)
@@ -142,7 +173,7 @@ def run():
             app.listen(0.5)
             for trial in range(8):
                 app.send("trial_begins", {"id": ("LEFT", "RIGHT")[trial % 2], "message": ""})
-                app.listen(1.3)
+                app.listen(2.8)  # the training epoch runs from 0.5 to 2.5 s after the cue
                 app.send("trial_ends")
                 app.listen(0.3)
             app.send("motor-training_ends")
@@ -157,6 +188,25 @@ def run():
             check("the application keeps running", False, f"{error}; " + "; ".join(app.errors()[-3:]))
         finally:
             app.stop()
+
+        print("5. Saved motor imagery model", flush=True)
+        model = workdir / "motor.joblib"
+        try:
+            saved_model(model)
+            app = App(workdir, MODEL_MOTOR=str(model))
+            try:
+                predicted = app.listen(40, until=lambda: any(t == "model" and label in ("feedback", "predict") for t, label, _ in app.events))
+                check("predictions without calibration", predicted, f"model events: {sorted({label for t, label, _ in app.events if t == 'model'})}")
+                check("no error with the saved model", not app.errors(), "; ".join(app.errors()[:3]))
+            except RuntimeError as error:
+                check("the application keeps running with the saved model", False, f"{error}; " + "; ".join(app.errors()[-3:]))
+            finally:
+                app.stop()
+        except ImportError as error:
+            check("the lab is installed", False, str(error))
+        if failures and os.environ.get("SMOKE_KEEP_LOG"):
+            Path(os.environ["SMOKE_KEEP_LOG"]).write_text(
+                "\n".join(path.read_text(errors="replace") for path in sorted(workdir.glob("run*/stdout.log"))))
     return failures
 
 
