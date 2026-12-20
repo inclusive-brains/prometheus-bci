@@ -71,6 +71,6 @@ def test_page_warns_about_flicker_before_anything_flickers():
 def test_page_script_keeps_out_of_timeflux_globals():
     # timeflux.js defines sleep(), key(), merge()... at top level: a second declaration stops the script
     js = (ROOT / "ui/experiments/vep/assets/app.js").read_text()
-    body = js.split('"use strict";', 1)[1].strip()
-    assert body.startswith("//") and "(() => {" in body.split("\n", 3)[1] + body.split("\n", 3)[2]
-    assert body.endswith("})();")
+    code = [line for line in js.splitlines() if line.strip() and not line.strip().startswith("//")]
+    assert code[0] == '"use strict";' and code[1] == "(() => {"
+    assert code[-1] == "})();"
