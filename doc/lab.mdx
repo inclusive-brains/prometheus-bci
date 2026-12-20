@@ -52,7 +52,7 @@ Epochs are cut after each event, band-passed between 8 and 30 Hz, and each pipel
 - CSP and linear discriminant analysis: the classical reference;
 - optionally a braindecode network and a foundation model.
 
-The filter is causal, as online: a zero-phase filter looks into the future and flatters offline scores. The cross-validation is repeated ten times, because one shuffled split moves the score by 0.1 or more on a few dozen trials, and the report gives the score a classifier guessing at random would stay under 95% of the time (Combrisson & Jerbi, 2015). Cross-validation within one recording says how separable these trials are, not how a model trained today will do tomorrow.
+The filter is causal, as online: a zero-phase filter looks into the future and flatters offline scores. The cross-validation is repeated ten times, because one shuffled split moves the score by 0.1 or more on a few dozen trials, and the report gives the score a classifier guessing at random would stay under 95% of the time (the binomial threshold of [Combrisson & Jerbi, 2015](https://doi.org/10.1016/j.jneumeth.2015.01.010), who also recommend permutation tests). Cross-validation within one recording says how separable these trials are, not how a model trained today will do tomorrow.
 
 On the demo recording (PhysioNet EEG Motor Movement/Imagery, subject 1, left against right hand, 45 trials, 64 channels at 160 Hz), covariances with tangent space and logistic regression reach 0.74 ± 0.02 and CSP with LDA 0.73 ± 0.06, for a chance level of 0.51 and a threshold of 0.62. The two do equally well here; one subject and 45 trials are an illustration, not a benchmark.
 

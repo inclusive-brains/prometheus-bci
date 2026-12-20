@@ -7,7 +7,8 @@ session's matrices so that their mean is the identity,
 
     C' = M^(-1/2) C M^(-1/2),   M the Riemannian mean of the session,
 
-which removes that shift without any label (Zanini et al., 2018). A model
+which removes that shift without any label (Zanini et al., 2018, who take M over
+the rest periods; here it is over every trial, or every window online). A model
 trained on recentered sessions can then be used on a new one, recentered by
 its own mean, so a new session needs little or no calibration.
 
