@@ -13,7 +13,7 @@ The first release since the open-source one (0.1.0, July 2025).
 - **braindecode bridge**: any braindecode model as a step of the classification pipeline (optional).
 - **Documentation**: a Mintlify site in `doc/`.
 - **Python 3.12** supported and the default; tests run on 3.10 and 3.12 in CI.
-- `LICENSE`, `CITATION.cff`, `AGENTS.md`, ethical use and citation rules.
+- `LICENSE`, `CITATION.cff`, `AGENTS.md`, `CODE_OF_CONDUCT.md` (built for people with disabilities, no other use), ethical use and citation rules.
 
 ### Fixed
 

@@ -470,6 +470,8 @@ To view a copy of this license, visit http://creativecommons.org/licenses/by-nc/
 
 ## Ethical use
 
+Prometheus BCI was built for people with disabilities and must not serve any other end: see the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 This repository must never be used for unethical purposes. Prometheus BCI exists to give people more autonomy, with their informed consent. Do not use it, and do not help anyone use it, to:
 
 - record or infer a person's brain activity, physiological state, emotions or attention without their free, informed and revocable consent;
