@@ -37,6 +37,18 @@ graphs:
     params:
       length: 2.0   # as the training epochs: Timeflux's Pipeline refuses windows of another shape
       step: 0.1
+  # Windows and calibration epochs that are not brain signal (muscle, movement, a loose
+  # electrode) stop here: the Riemannian potato (nodes/eeg/artifacts.py, doc/artifacts.mdx)
+  - id: gate
+    module: nodes.eeg.artifacts
+    class: RejectArtifacts
+    params:
+      threshold: 3.5
+  - id: pub_artifacts
+    module: timeflux.nodes.zmq
+    class: Pub
+    params:
+      topic: eeg_artifacts
   - id: classification
     module: timeflux.nodes.ml
     class: Pipeline
@@ -119,9 +131,15 @@ graphs:
     - source: sub:events
       target: classification:events
     - source: epoch:*
-      target: classification:training
+      target: gate:training
     - source: window:*
+      target: gate:window
+    - source: gate:training_*
+      target: classification:training
+    - source: gate:window_*
       target: classification
+    - source: gate:quality
+      target: pub_artifacts
     - source: classification:events
       target: predict:model
     - source: predict

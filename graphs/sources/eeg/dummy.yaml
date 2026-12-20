@@ -21,6 +21,9 @@ graphs:
         rate: 64
         amplitude: 100
         names: [Q0, Q1, Q2, Q3, ACCZ, ACCY, ACCX, MAGX, MAGY, MAGZ]
+    - id: notch
+      module: nodes.eeg.mains
+      class: Notch
     - id: bandpass
       module: timeflux_dsp.nodes.filters
       class: IIRFilter
@@ -104,6 +107,8 @@ graphs:
       class: Display
     edges:
       - source: eeg
+        target: notch
+      - source: notch
         target: bandpass
       - source: bandpass
         target: filter_bank

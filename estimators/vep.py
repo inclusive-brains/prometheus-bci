@@ -79,15 +79,20 @@ class SSVEPClassifier(BaseEstimator, ClassifierMixin):
     Args:
         frequencies (dict): target label -> flicker frequency in Hz.
         sfreq (float): sampling rate of the epochs.
-        n_harmonics (int): harmonics in the sine and cosine references. Default: 5.
+        n_harmonics (int): harmonics in the sine and cosine references, at most. Every target gets
+            the same number, the largest that keeps all of them off the mains and below Nyquist
+            (`harmonics_` after `fit`). Default: 5.
         n_bands (int): sub-bands of the filter bank; 1 is plain CCA. Default: 5.
         first_low (float): lower edge of the first sub-band, below the lowest target. Default: 6.
         band_step (float): each sub-band starts this much higher than the previous. Default: 8.
         top (float): upper edge of every sub-band, capped below Nyquist. Default: 88.
         sharpness (float): turns scores into probabilities (softmax). Default: 10.
+        mains (tuple): power line frequencies no reference may sit on. Default: (50, 60).
+        mains_width (float): how close to them is too close, in Hz. Default: 3.
     """
 
-    def __init__(self, frequencies, sfreq, n_harmonics=5, n_bands=5, first_low=6.0, band_step=8.0, top=88.0, sharpness=10.0):
+    def __init__(self, frequencies, sfreq, n_harmonics=5, n_bands=5, first_low=6.0, band_step=8.0, top=88.0, sharpness=10.0,
+                 mains=(50.0, 60.0), mains_width=3.0):
         self.frequencies = frequencies
         self.sfreq = sfreq
         self.n_harmonics = n_harmonics
@@ -95,6 +100,8 @@ class SSVEPClassifier(BaseEstimator, ClassifierMixin):
         self.first_low = first_low
         self.band_step = band_step
         self.top = top
+        self.mains = mains
+        self.mains_width = mains_width
         self.sharpness = sharpness
 
     def fit(self, X=None, y=None):
@@ -107,6 +114,17 @@ class SSVEPClassifier(BaseEstimator, ClassifierMixin):
         self.sos_ = [butter(4, band, btype="bandpass", fs=self.sfreq, output="sos") for band in self.bands_]
         # Chen et al. (2015): w(m) = m^-1.25 + 0.25
         self.weights_ = np.array([m ** -1.25 + 0.25 for m in range(1, len(self.bands_) + 1)])
+        # The same number of harmonics for every target, and none of them on the mains: a target
+        # with a harmonic at 50 Hz (12.5 Hz x 4) would win every trial recorded near a power line,
+        # and a target with more references than another correlates better by chance alone
+        def clear(h):
+            return all(h * f < 0.5 * self.sfreq and all(abs(h * f - m) > self.mains_width for m in self.mains)
+                       for f in self.frequencies.values())
+        self.harmonics_ = 0
+        while self.harmonics_ < self.n_harmonics and clear(self.harmonics_ + 1):
+            self.harmonics_ += 1
+        if not self.harmonics_:
+            raise ValueError(f"a target frequency lies on the mains ({self.mains} Hz) or above {0.5 * self.sfreq:.0f} Hz")
         return self
 
     def _ready(self):
@@ -119,9 +137,8 @@ class SSVEPClassifier(BaseEstimator, ClassifierMixin):
         refs = []
         for frequency in self.frequencies.values():
             waves = []
-            for h in range(1, self.n_harmonics + 1):
-                if h * frequency < 0.5 * self.sfreq:
-                    waves += [np.sin(2 * np.pi * h * frequency * t), np.cos(2 * np.pi * h * frequency * t)]
+            for h in range(1, self.harmonics_ + 1):
+                waves += [np.sin(2 * np.pi * h * frequency * t), np.cos(2 * np.pi * h * frequency * t)]
             refs.append(np.array(waves).T)
         return refs
 

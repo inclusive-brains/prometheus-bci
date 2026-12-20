@@ -31,7 +31,7 @@ camera  ──► source graph ──► facial_metrics ────────
 
 | Topic | Published by | Content |
 |---|---|---|
-| `eeg_raw`, `eeg_filtered` | EEG source graph | Samples, one column per channel, microvolts; `meta["rate"]` |
+| `eeg_raw`, `eeg_filtered` | EEG source graph | Samples, one column per channel, microvolts; `meta["rate"]`. `eeg_filtered` has the mains (50 and 60 Hz) removed and is band-passed from 0.1 to 40 Hz |
 | `eeg_bandpower`... | EEG source graph | Band powers for the signal pages |
 | `heart_peaks` | `graphs/metrics/ppg.yaml` or the Polar H10 graph | One row per heartbeat |
 | `hrv_indices`, `hrv_data`, `ppg_*_metric` | `graphs/metrics/hrv.yaml` | Heart rate variability |
@@ -39,6 +39,8 @@ camera  ──► source graph ──► facial_metrics ────────
 | `facial_metrics`, `facial_blendshapes`, `facial_emotions` | Camera graph | Face measures |
 | `multimodal_*` | `graphs/metrics/multimodal.yaml` | Weighted combinations |
 | `events` | UI graph | What the pages send: trial markers, baseline start and end, settings |
+| `eeg_blinks` | `graphs/metrics/eeg.yaml` | Blinks per minute and the share of each window within a blink ([Artifacts](/artifacts)) |
+| `eeg_artifacts` | Motor imagery graph | One row per window: how far it lies from the usual ones, and whether it was rejected |
 | `model` | Motor imagery graph | Predictions and training state |
 | `vep` | `graphs/classification/vep.yaml` | SSVEP and c-VEP predictions |
 

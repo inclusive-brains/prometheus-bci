@@ -96,6 +96,44 @@ class TestSSVEP:
         assert lowest(5) < lowest(1)
 
 
+class TestSSVEPAndTheMains:
+    """A reference on the power line frequency wins every trial recorded near a socket."""
+
+    APP = {"up": 9.0, "right": 10.5, "down": 12.5, "left": 14.5}     # 12.5 Hz x 4 = 50 Hz
+
+    def _noise_with_mains(self, mains, n=120, seed=0):
+        rng = np.random.default_rng(seed)
+        t = np.arange(2 * RATE) / RATE
+        hum = np.sin(2 * np.pi * mains * t + rng.uniform(0, 2 * np.pi, (n, 8, 1))) * rng.uniform(10, 30, (n, 8, 1))
+        return _pink(rng, (n, 8, len(t))) + hum
+
+    def test_same_number_of_harmonics_for_every_target_none_on_the_mains(self):
+        clf = SSVEPClassifier(self.APP, RATE).fit()
+        assert clf.harmonics_ == 3                                    # the fourth of 12.5 Hz is 50 Hz
+        assert {ref.shape[1] for ref in clf._references(2 * RATE)} == {6}
+        assert SSVEPClassifier({"a": 8.0, "b": 11.0}, RATE).fit().harmonics_ == 5
+        assert SSVEPClassifier({"a": 8.0, "b": 11.0}, RATE, n_harmonics=2).fit().harmonics_ == 2
+        assert SSVEPClassifier(self.APP, RATE, mains=()).fit().harmonics_ == 5
+
+    @pytest.mark.parametrize("mains", [50.0, 60.0])
+    def test_mains_alone_picks_no_target(self, mains):
+        answers = SSVEPClassifier(self.APP, RATE).predict(self._noise_with_mains(mains))
+        shares = [np.mean(answers == label) for label in self.APP]
+        assert max(shares) < 0.5, dict(zip(self.APP, shares))
+        if mains == 50.0:   # what the guard is for: without it, 'down' takes them all
+            blind = SSVEPClassifier(self.APP, RATE, mains=()).predict(self._noise_with_mains(mains))
+            assert np.mean(blind == "down") > 0.9
+
+    def test_still_decodes_with_mains_in_the_signal(self):
+        X, y = _ssvep_trials(self.APP, seconds=2, n_per_class=20, snr=0.5, seed=3)
+        X = X + self._noise_with_mains(50.0, n=len(X), seed=4)
+        assert np.mean(SSVEPClassifier(self.APP, RATE).predict(X) == y) > 0.85
+
+    def test_a_target_on_the_mains_is_refused(self):
+        with pytest.raises(ValueError, match="mains"):
+            SSVEPClassifier({"a": 10.0, "b": 50.0}, RATE).fit()
+
+
 class TestCVEP:
 
     LAGS = {"A": 0, "B": 15, "C": 30, "D": 45}

@@ -20,8 +20,8 @@ graphs:
       module: timeflux.nodes.dejitter
       class: Reindex
     - id: notch
-      module: timeflux_dsp.nodes.filters
-      class: IIRLineFilter
+      module: nodes.eeg.mains
+      class: Notch
       params:
         rate: 250
     - id: bandpass

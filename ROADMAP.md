@@ -6,10 +6,6 @@
 
 `ArousalMetric`, `AttentionMetric`, `CognitiveLoadMetric` and `StressMetric` share the same weighted min-max normalization; only the indices, their ranges and the output column change. A configurable base class would remove this duplication, and keep each range next to its unit.
 
-### Unify `bandpower()`
-
-`bandpower()` exists twice, in `nodes/eeg/metrics.py` and `nodes/eeg/ratio.py`. A non-regression test checks that they are identical, but a single shared utility module would remove the risk of them drifting apart.
-
 ### Shorten `app.yaml` with Jinja2 loops
 
 The gates section (~300 lines) repeats the same block for each data type. A `{% for topic in topics %}` pattern would shrink the file and make it harder to forget a step when adding a new stream.

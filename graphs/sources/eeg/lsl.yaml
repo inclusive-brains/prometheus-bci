@@ -16,6 +16,9 @@ graphs:
     - id: dejitter
       module: timeflux.nodes.dejitter
       class: Reindex
+    - id: notch
+      module: nodes.eeg.mains
+      class: Notch
     - id: bandpass
       module: timeflux_dsp.nodes.filters
       class: IIRFilter
@@ -81,6 +84,8 @@ graphs:
       - source: eeg
         target: dejitter
       - source: dejitter
+        target: notch
+      - source: notch
         target: bandpass
       - source: bandpass
         target: filter_bank

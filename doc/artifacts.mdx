@@ -1,0 +1,87 @@
+---
+title: "Artifacts"
+description: "What is done about blinks, muscle, movement and the mains, what was measured, and what is left"
+---
+
+Scalp EEG is tens of microvolts. A blink is a hundred and more, a clenched jaw as much over a wide band, the power line more still. Three things are done about them, none of which needs calibration or a setting.
+
+| Artifact | What is done | Where |
+|---|---|---|
+| Mains (50 or 60 Hz) | Removed from `eeg_filtered` by every headset graph | `nodes/eeg/mains.py` |
+| Blinks | Left out of the spectra the EEG metrics are computed from | `estimators/artifacts.py`, used by `nodes/eeg/indices.py` and `nodes/eeg/ratio.py` |
+| Muscle, movement, a loose electrode | The window does not reach the motor imagery decoder | `nodes/eeg/artifacts.py` in `graphs/classification/motor_and_blink.yaml` |
+
+Nothing is corrected: the signal is never rewritten, the moments that are not brain signal are left out of what is computed. `eeg_raw` and `eeg_filtered` are recorded as before.
+
+## Blinks and the metrics
+
+A blink is a slow wave, largest on the forehead. Left in, it is counted as delta and theta power, so every index built on frontal theta follows how often the person blinks.
+
+**How.** On the mean of the frontal-polar channels (Fp and AF sites), between 1 and 10 Hz, a sample is within a blink when it deviates from the window's median by more than five times the usual deviation (median absolute deviation) and by more than 40 µV; 0.1 s is added on each side. The spectrum of a 10 s window is then Welch's, over the 1 s segments that hold no such sample.
+
+**Measured** on a public recording (PhysioNet EEG Motor Movement/Imagery, 20 people, three sessions of two minutes each, 64 channels): the detector finds 12 events a minute (quartiles 10 to 19), and 91% of the 10 s windows hold at least one. The table gives the correlation, within a session, between each index and the share of its window spent blinking (Spearman, mean over the 60 sessions, ± standard error).
+
+| Index | Before | Now |
+|---|---|---|
+| `workload` (frontal theta / parietal alpha) | +0.20 ± 0.03 | -0.07 ± 0.03 |
+| `fatigue` ((theta + alpha) / beta) | +0.20 ± 0.03 | -0.05 ± 0.03 |
+| `theta_beta` | +0.15 ± 0.03 | -0.08 ± 0.03 |
+| Frontal theta share (in `eeg_cognitiveload_metric`) | +0.34 ± 0.04 | -0.05 ± 0.03 |
+
+The indices vary as much as before within a session (their coefficient of variation is unchanged, between 0.09 and 0.34), so what was removed is the part that followed the blinks. A small negative link remains, two to three standard errors from zero: a slight over-correction, or a true link between blinking and theta. This recording cannot tell.
+
+**Limits.**
+- A headset without Fp or AF channel has no blink detection: its spectra are computed as before, blinks included. The camera's `blink_rate` is not used for this.
+- Blinks less than about 1.5 s apart leave no clean second: the spectrum is then computed from every segment. `eeg_blinks` gives the share of each window within a blink, which says when that happens.
+- Vertical eye movements look the same and are left out too. Horizontal ones are not detected.
+- No recording with labelled blinks was used: the detector was checked on blinks put into a signal (the tests) and by the rate it finds on real ones, which is the expected one.
+- Spectral bins are 1 Hz wide, where they were 0.5 Hz: values differ slightly from earlier versions, and a resting baseline recorded before should be recorded again.
+
+**Blink rate from the EEG.** `eeg_blinks` (`blinks_per_minute`, `blink_share`) is published every second and recorded. Blink rate rises with time on task (reviewed by Stern et al., 1994) and falls when the task is visually demanding (Veltman & Gaillard, 1996). No page shows it yet.
+
+**Why not correct the blinks?** Regression subtracts a share of an eye channel from every EEG channel (Gratton et al., 1983). The headsets supported here have no eye channel; the frontal-polar channels would stand in for one, and their own brain signal would be subtracted from the others with the blink.
+
+## Windows that are not brain signal
+
+The motor imagery decoder reads the covariance matrix of 2 s windows. An artifact changes that matrix more than any imagined movement does.
+
+**How.** The Riemannian potato (Barachant et al., 2013): each window's covariance matrix is compared with a reference, the mean of the clean windows seen so far, by its Riemannian distance. A window whose distance is more than 3.5 deviations above the usual one is rejected: it is not passed to the decoder, which neither trains on it nor answers from it. The reference follows the clean windows only, slowly.
+
+- For the first 15 s every window passes: the reference is being learnt.
+- When every window has been rejected for 20 s, the signal has changed for good (the headset was moved): the reference is learnt again.
+- Calibration epochs go through the same test.
+
+Two differences from the paper. It measures deviations with the mean and standard deviation of the distances; here the median and the median absolute deviation of the last minute, because on windows that overlap by 95% the first are learnt from a few independent windows and came out too narrow. And it uses 1 s windows of the whole cap between 1 and 20 Hz; here the decoder's own windows, 2 s over central sites between 8 and 30 Hz, so that what is judged is what is decoded.
+
+**Measured** on the same recording, each session on its own:
+
+| | |
+|---|---|
+| Windows rejected in sessions as recorded | 5% (median; quartiles 3 to 9%, worst session 31%) |
+| Muscle put in: 1 s of wide-band noise on a third of the channels, three times their size | found 96% of the time |
+| An electrode that jumps by 300 µV | 87% |
+| A 1 s burst common to every channel, twice their size | 76% |
+| Motor imagery accuracy, trained with and without the flagged trials | 0.63 and 0.63 |
+
+The artifacts were put into real signal by us: they say the gate reacts to what it should, not how often it is right on real ones, which nobody labelled in this recording. Leaving the flagged trials out did not change accuracy there (2% of trials, people sitting still in a laboratory). The gate is for a clenched jaw during calibration or a movement during use, which that recording does not contain.
+
+**Limits.**
+- Blinks are mostly below 8 Hz and frontal: this gate, which sees central sites between 8 and 30 Hz, does not react to them, and does not need to.
+- One potato cannot tell kinds of artifacts apart. Several, each on the channels and band of one kind, do better (Barthélemy et al., 2019): not done here.
+- The SSVEP and c-VEP decoders do not use it.
+- `eeg_artifacts` (`distance`, `rejected`, one row per window) is published and recorded; no page shows it yet, so a person is not told that their signal is being rejected.
+
+## The mains
+
+Every headset graph removes 50 and 60 Hz before its 0.1 to 40 Hz band-pass (a notch with its zero on each frequency, 6 Hz wide; the sampling rate is read from the stream). Before, two graphs out of twenty did, and one of the two could not start: its filter had a band at 100 Hz, which is the Nyquist frequency of that 200 Hz board.
+
+The SSVEP decoder had its own problem with the mains: the fourth harmonic of the 12.5 Hz target is 50 Hz. On noise with 20 µV of mains and no stimulation at all, it answered that target every time, and with stimulation it was at chance (0.25). Every target now gets the same number of harmonics, the largest that keeps all of them 3 Hz away from 50 and 60 Hz (three, with the application's targets): the same test gives each target between 21 and 33% of the answers, and 0.94 with stimulation.
+
+## References
+
+- Barachant, A., Andreev, A., & Congedo, M. (2013). The Riemannian Potato: an automatic and adaptive artifact detection method for online experiments using Riemannian geometry. *TOBI Workshop IV*, Sion, Switzerland, 19-20. [hal-00781701](https://hal.science/hal-00781701)
+- Barthélemy, Q., Mayaud, L., Ojeda, D., & Congedo, M. (2019). The Riemannian potato field: a tool for online signal quality index of EEG. *IEEE Transactions on Neural Systems and Rehabilitation Engineering, 27*(2), 244-255. [doi:10.1109/TNSRE.2019.2893113](https://doi.org/10.1109/TNSRE.2019.2893113)
+- Gratton, G., Coles, M. G. H., & Donchin, E. (1983). A new method for off-line removal of ocular artifact. *Electroencephalography and Clinical Neurophysiology, 55*(4), 468-484. [doi:10.1016/0013-4694(83)90135-9](https://doi.org/10.1016/0013-4694(83)90135-9)
+- Schalk, G. (2009). EEG Motor Movement/Imagery Dataset (version 1.0.0). PhysioNet. [doi:10.13026/C28G6P](https://doi.org/10.13026/C28G6P)
+- Stern, J. A., Boyer, D., & Schroeder, D. (1994). Blink rate: a possible measure of fatigue. *Human Factors, 36*(2), 285-297. [doi:10.1177/001872089403600209](https://doi.org/10.1177/001872089403600209)
+- Veltman, J. A., & Gaillard, A. W. K. (1996). Physiological indices of workload in a simulated flight task. *Biological Psychology, 42*(3), 323-342. [doi:10.1016/0301-0511(95)05165-1](https://doi.org/10.1016/0301-0511(95)05165-1)

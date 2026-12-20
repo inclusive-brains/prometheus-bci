@@ -31,6 +31,8 @@ The person imagines moving the left or the right hand. A movement lowers the mu 
 
 With recentering, starting without calibration does as well as a full calibration, and ten trials do a little better. The accuracies themselves are low, as usual on this recording, where many people show no usable imagery signal; they say nothing yet about Prometheus users, headsets with fewer channels, or the application's own cues.
 
+**Artifacts.** A window whose covariance matrix lies far from the usual ones (a clenched jaw, a movement, an electrode that lost contact) does not reach the decoder, neither to train it nor to be answered: see [Artifacts](/artifacts).
+
 **Keeping a model.** `python -m lab train session1.hdf5 session2.hdf5 --out models/motor.joblib` trains the application's pipeline on recorded sessions, each recentered by its own mean, with the settings of the application's graph. Set `MODEL_MOTOR=./models/motor.joblib` and the next session starts predicting without calibration. A model belongs to a montage: the same channels, in the same order.
 
 ## SSVEP and c-VEP
@@ -45,7 +47,7 @@ Both are visual: the person selects one of four targets by looking at it. They n
 
 Each target's brightness follows a sinusoid at its own frequency (9, 10.5, 12.5 and 14.5 Hz, chosen to share no harmonic). The brightness is computed from the time of each frame, so any frequency can be shown on a 60 Hz screen and a dropped frame shifts nothing.
 
-The decoder needs no calibration. For each 2 s trial, after 0.14 s of visual latency, it computes the canonical correlation between the EEG and sine and cosine references at each target frequency and its harmonics (Lin et al., 2006), over five sub-bands starting at 6, 14, 22, 30 and 38 Hz, whose squared correlations are added with weights n^-1.25 + 0.25 (FBCCA, Chen et al., 2015). Differences from the paper: it uses up to seven sub-bands ending at 90 Hz with Chebyshev filters; here five, ending at 88 Hz or below Nyquist, with Butterworth filters. The brightness follows the sampled sinusoidal stimulation of Manyakov et al. (2013) and Chen et al. (2014).
+The decoder needs no calibration. For each 2 s trial, after 0.14 s of visual latency, it computes the canonical correlation between the EEG and sine and cosine references at each target frequency and its harmonics (Lin et al., 2006; three harmonics with these targets, see below), over five sub-bands starting at 6, 14, 22, 30 and 38 Hz, whose squared correlations are added with weights n^-1.25 + 0.25 (FBCCA, Chen et al., 2015). Differences from the paper: it uses up to seven sub-bands ending at 90 Hz with Chebyshev filters; here five, ending at 88 Hz or below Nyquist, with Butterworth filters. Every target gets the same number of harmonics, the largest that keeps all of them away from 50 and 60 Hz: the fourth harmonic of 12.5 Hz is 50 Hz, and with it in the references that target won every trial recorded near a power line ([Artifacts](/artifacts)). The brightness follows the sampled sinusoidal stimulation of Manyakov et al. (2013) and Chen et al. (2014).
 
 ### c-VEP
 

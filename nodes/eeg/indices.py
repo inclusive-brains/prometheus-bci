@@ -18,8 +18,9 @@ import re
 import numpy as np
 import pandas as pd
 from scipy.integrate import trapezoid
-from scipy.signal import welch
 from timeflux.core.node import Node
+
+from estimators.artifacts import blink_mask, clean_psd
 
 BANDS = {"delta": (1.0, 4.0), "theta": (4.0, 8.0), "alpha": (8.0, 13.0), "beta": (13.0, 30.0)}
 TOTAL = (1.0, 30.0)
@@ -46,23 +47,24 @@ def site(name):
     return _REGIONS[prefix], hemisphere
 
 
-def spectrum(data, rate, max_std=150.0):
-    """Power spectral density per channel (0.5 Hz bins), and the channels kept.
+def spectrum(data, rate, max_std=150.0, blinks=True):
+    """Power spectral density per channel (1 Hz bins), the channels kept, the share of the window free of blinks.
 
-    Welch with 2 s segments and the median across segments, which a blink or a
-    movement in a few segments does not move (the mean would follow them). A
-    channel that is flat, or whose standard deviation exceeds `max_std` (uV: a
-    loose electrode), is left out.
+    Welch with 1 s segments and the median across segments, over the segments
+    that hold no blink (estimators/artifacts.py): a blink is a slow wave ten
+    times larger than the EEG, and counted as theta power otherwise. A channel
+    that is flat, or whose standard deviation exceeds `max_std` (uV: a loose
+    electrode), is left out.
     """
     values = data.to_numpy(dtype=float)
     std = values.std(axis=0)
     keep = (std > 1e-6) & (std < max_std)
     channels = [c for c, k in zip(data.columns, keep) if k]
     if not channels:
-        return None, None, []
-    nperseg = min(len(values), int(2 * rate))
-    freqs, psd = welch(values[:, keep].T, rate, nperseg=nperseg, average="median")
-    return freqs, pd.DataFrame(psd, index=channels, columns=freqs), channels
+        return None, None, [], np.nan
+    mask = blink_mask(data, rate) if blinks else None
+    freqs, psd, clean = clean_psd(values[:, keep], rate, mask)
+    return freqs, pd.DataFrame(psd, index=channels, columns=freqs), channels, clean
 
 
 def band_power(psd, band):
@@ -90,7 +92,7 @@ def _ratio(a, b):
     return float(a / b) if np.isfinite(a) and np.isfinite(b) and b > 0 else np.nan
 
 
-def eeg_indices(data, rate, max_std=150.0):
+def eeg_indices(data, rate, max_std=150.0, blinks=True):
     """The indices of one window of EEG (DataFrame, uV, one column per channel).
 
     Returns a dict; an index whose sites are missing from the montage is NaN.
@@ -98,7 +100,7 @@ def eeg_indices(data, rate, max_std=150.0):
     names = ["engagement", "workload", "fatigue", "theta_beta", "frontal_alpha_asymmetry",
              "posterior_alpha", "alpha_peak_frequency"]
     out = dict.fromkeys(names, np.nan)
-    freqs, psd, channels = spectrum(data, rate, max_std)
+    freqs, psd, channels, _ = spectrum(data, rate, max_std, blinks)
     if psd is None:
         return out
     scalp = [c for c in channels if site(c)]
@@ -151,14 +153,16 @@ class SpectralIndices(Node):
 
     Args:
         max_std (float): channels noisier than this (uV) are left out. Default: 150.
+        blinks (bool): leave the blinks out of the spectrum. Default: True.
     """
 
-    def __init__(self, max_std=150.0):
+    def __init__(self, max_std=150.0, blinks=True):
         super().__init__()
         self.max_std = max_std
+        self.blinks = blinks
 
     def update(self):
         if not self.i.ready():
             return
-        values = eeg_indices(self.i.data, self.i.meta["rate"], self.max_std)
+        values = eeg_indices(self.i.data, self.i.meta["rate"], self.max_std, self.blinks)
         self.o.data = pd.DataFrame([values], index=[self.i.data.index[-1]])
