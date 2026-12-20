@@ -113,3 +113,19 @@ class TestSettingsValues:
         # timeflux.nodes.lsl cannot be imported with pylsl >= 1.17
         for path in (ROOT / "graphs").rglob("*.yaml"):
             assert "timeflux.nodes.lsl" not in path.read_text(), path
+
+
+class TestEveryEEGGraphFiltersTheMains:
+    """The decoders and metrics read `eeg_filtered`: no headset may publish it with the power line in."""
+
+    graphs = sorted(EEG_GRAPHS.glob("*.yaml"))
+
+    @pytest.mark.parametrize("path", graphs, ids=lambda p: p.stem)
+    def test_notch_before_the_band_pass(self, path):
+        graph = _graph(path)["graphs"][0]
+        notch = [node for node in graph["nodes"] if node["id"] == "notch"]
+        # timeflux_dsp's IIRLineFilter cannot be built at 200 Hz (its 100 Hz band is at Nyquist) and ignores the stream's rate
+        assert len(notch) == 1 and (notch[0]["module"], notch[0]["class"]) == ("nodes.eeg.mains", "Notch")
+        edges = [(edge["source"], edge["target"]) for edge in graph["edges"]]
+        assert ("notch", "bandpass") in edges and sum(target == "notch" for _, target in edges) == 1
+        assert not any(target == "bandpass" and source != "notch" for source, target in edges)

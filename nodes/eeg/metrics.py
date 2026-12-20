@@ -1,11 +1,11 @@
 import re
 import pandas as pd
 import numpy as np
-from scipy.signal import welch
-from scipy.integrate import simpson as simps
 from timeflux.core.node import Node
 from timeflux.core.exceptions import WorkerInterrupt
 from timeflux.helpers.port import make_event
+
+from nodes.eeg.ratio import bandpower  # one definition, read between the blinks
 
 class CognitiveLoad(Node):
     """Not a cognitive load metric.
@@ -62,36 +62,3 @@ class CognitiveLoad(Node):
             if metric > 1: metric = 1.
             #self.o.set([metric], names=["cognitiveload"])
             self.o.data = make_event("cognitive_load", metric)
-
-
-def bandpower(data, rate, bands, normalize=False):
-
-    channels = list(data.columns)
-    data = data.values.T
-    flat = list(sum(bands.values(), ()))
-    fmin, fmax = min(flat), max(flat)
-    # Welch segments of 2 s at least: 0.5 Hz bins. Segments of two cycles of the
-    # lowest frequency gave 4 Hz bins at fmin = 8 Hz, so an alpha band (8-12 Hz)
-    # held one or two bins, and at 250 Hz a single one, which integrates to 0.
-    nperseg = min(data.shape[-1], int(max(2 / fmin, 2.0) * rate))
-    freqs, psd = welch(data, rate, nperseg=nperseg)
-
-    mask = np.logical_and(freqs >= fmin, freqs <= fmax)
-    psd = psd[:, mask]
-    freqs = freqs[mask]
-    resolution = freqs[1] - freqs[0]
-    bandpower = np.zeros((len(channels), len(bands.keys())), dtype=np.float64)
-
-    for i, band in enumerate(bands.values()):
-        fmin, fmax = band
-        mask = np.logical_and(freqs >= fmin, freqs <= fmax)
-        bandpower[:, i] = simps(psd[:, mask], dx=resolution)
-
-    if normalize:
-        total_power = simps(psd, dx=resolution)
-        total_power = total_power[..., np.newaxis]
-        bandpower /= total_power
-
-    bandpower = pd.DataFrame(bandpower, index=channels, columns=bands.keys())
-
-    return bandpower

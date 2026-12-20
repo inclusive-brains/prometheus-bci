@@ -348,7 +348,7 @@ Our solution: shared UI files live in `ui/common/` (the single source of truth) 
 A typical session begins with a calibration phase:
 
 - **Baseline:** Records a resting-state baseline (optional, `BASELINE_ENABLE`). Once recorded, the EEG, HRV and camera metrics are expressed against it: 50% is the person's resting level, 84% one standard deviation above it. Without a baseline they keep their fixed ranges.
-- **Motor imagery:** With an Emotiv Epoch X headset (14 channels), 100 to 120 repetitions per class are needed.
+- **Motor imagery:** With an Emotiv Epoch X headset (14 channels), 100 to 120 repetitions per class are needed. Stay still and keep the jaw relaxed: windows with muscle or movement artifacts are left out, of the calibration and of the predictions ([doc/artifacts.mdx](doc/artifacts.mdx)).
 - **Blinks:** Around 10-15 blinks followed by a rest period are sufficient for accurate classification.
 
 Pre-computed models can be loaded via the `MODEL_BLINK` and `MODEL_MOTOR` environment variables to skip calibration.
@@ -463,7 +463,7 @@ See [doc/lab.mdx](doc/lab.mdx).
 
 ## Documentation
 
-The documentation is a [Mintlify](https://mintlify.com) site in [`doc/`](doc/): quickstart, [devices](doc/devices.mdx), [metrics](doc/metrics.mdx) (formulas, references and limits) and ethics. Preview it with `cd doc && npx mint dev`. To publish it, connect the repository in the Mintlify dashboard with `doc` as the documentation directory.
+The documentation is a [Mintlify](https://mintlify.com) site in [`doc/`](doc/): quickstart, [devices](doc/devices.mdx), [metrics](doc/metrics.mdx) (formulas, references and limits), [artifacts](doc/artifacts.mdx) (what is done about blinks, muscle and the mains, and what was measured) and ethics. Preview it with `cd doc && npx mint dev`. To publish it, connect the repository in the Mintlify dashboard with `doc` as the documentation directory.
 
 ---
 

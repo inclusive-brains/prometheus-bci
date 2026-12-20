@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 STREAMS = ["eeg_raw", "eeg_filtered", "eeg_bandpower", "eeg_indices", "eeg_cognitiveload_metric",
            "eeg_attention_metric", "eeg_stress_metric", "eeg_arousal_metric", "ppg_filtered",
-           "heart_peaks", "multimodal_stress"]
+           "heart_peaks", "multimodal_stress", "eeg_blinks", "eeg_artifacts"]
 IGNORED_LOG_LINES = ("falling behind",)
 
 
@@ -63,6 +63,7 @@ class App:
         self.pub.connect("tcp://127.0.0.1:5559")
         self.rows = {}
         self.events = []  # (topic, label, data)
+        self.gate = {"scored": 0, "rejected": 0}  # windows the artifact gate judged, and those it stopped
 
     def send(self, label, data=None):
         import pandas as pd
@@ -86,6 +87,9 @@ class App:
                 if data is None:
                     continue
                 self.rows[topic] = self.rows.get(topic, 0) + len(data)
+                if topic == "eeg_artifacts":
+                    self.gate["scored"] += int(data["distance"].notna().sum())
+                    self.gate["rejected"] += int(data["rejected"].sum())
                 if "label" in getattr(data, "columns", []):
                     for row in data.itertuples():
                         payload = row.data
@@ -180,6 +184,9 @@ def run():
             trained = app.listen(30, until=lambda: any(t == "model" and label in ("feedback", "predict") for t, label, _ in app.events))
             labels = sorted({label for t, label, _ in app.events if t == "model"})
             check("the model trains and predicts", trained, f"model events: {labels}")
+            scored, rejected = app.gate["scored"], app.gate["rejected"]
+            check("the artifact gate learnt its reference and lets the signal through", scored > 0 and rejected < 0.5 * scored,
+                  f"{rejected} of {scored} windows rejected")
 
             print("4. Application log", flush=True)
             errors = app.errors()

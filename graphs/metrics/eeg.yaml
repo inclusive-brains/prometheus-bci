@@ -14,6 +14,15 @@ graphs:
       params:
         length: 10
         step: 1
+    # Blink rate, and how much of each window the indices leave out (doc/artifacts.mdx)
+    - id: blinks
+      module: nodes.eeg.artifacts
+      class: Blinks
+    - id: pub_blinks
+      module: timeflux.nodes.zmq
+      class: Pub
+      params:
+        topic: eeg_blinks
     # Literature indices (doc/metrics.md): raw values, and against the resting baseline
     - id: indices
       module: nodes.eeg.indices
@@ -136,6 +145,10 @@ graphs:
         target: window
       - source: window
         target: indices
+      - source: window
+        target: blinks
+      - source: blinks
+        target: pub_blinks
       - source: indices
         target: pub_indices
       - source: indices

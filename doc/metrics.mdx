@@ -13,7 +13,7 @@ When a baseline is recorded (`BASELINE_ENABLE`, mind control training page), eac
 
 ## EEG indices (`eeg_indices`, `eeg_indices_rest`)
 
-`nodes/eeg/indices.py`. One spectrum per 10 s window, every second: Welch, 2 s segments (0.5 Hz bins), **median** across segments so that a blink or a movement in a few segments does not move the result. Channels that are flat or noisier than 150 µV (sd) are left out. Bands: theta 4-8, alpha 8-13, beta 13-30 Hz, absolute power. Sites are found from 10-20 channel names; an index whose sites are missing is empty.
+`nodes/eeg/indices.py`. One spectrum per 10 s window, every second: Welch, 1 s segments (1 Hz bins), over the segments that hold no blink, and the **median** across them so that a movement in a few segments does not move the result. Blinks are found on the frontal-polar channels; a headset without any gets the same spectrum with the blinks in ([Artifacts](/artifacts)). Channels that are flat or noisier than 150 µV (sd) are left out. Bands: theta 4-8, alpha 8-13, beta 13-30 Hz, absolute power. Sites are found from 10-20 channel names; an index whose sites are missing is empty.
 
 | Column | Formula | Sites | Reference | Reading and limits |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ HRV depends on age, fitness, posture and breathing: only the change against the 
 | Column | Definition | Reference | Reading and limits |
 |---|---|---|---|
 | `perclos` | share of the last minute with the eyes at least 80% closed, the open and closed levels being the person's own (95th and 5th percentiles of the eye aspect ratio) | Wierwille et al. (1994); Dinges et al. (1998) | Of the camera measures tested, the one that followed lapses of vigilance best, in a small study (14 men kept awake 42 h). The sources score eyelid closure over the pupil by eye; here it is approximated from the eye aspect ratio. Empty for the first 20 s |
-| `blink_rate` | closures shorter than 0.5 s, per minute | Stern, Boyer & Schroeder (1994) | Rises with time on task; falls with visual load |
+| `blink_rate` | closures shorter than 0.5 s, per minute | Stern, Boyer & Schroeder (1994); Veltman & Gaillard (1996) | Rises with time on task; falls when the task is visually demanding. Also read from the EEG, without a camera: `eeg_blinks` ([Artifacts](/artifacts)) |
 | `vigilance` | eye aspect ratio scaled to 0-1 | | Instant eye opening, not a validated measure |
 | `attention`, `stress` | from head and eye speed | | Movement, not a mental state. Kept for the existing pages |
 
@@ -73,5 +73,6 @@ Weighted means of the older EEG, PPG and camera metrics (`graphs/metrics/multimo
 - Shaffer, F., & Ginsberg, J. P. (2017). An overview of heart rate variability metrics and norms. *Frontiers in Public Health, 5*, 258. [doi:10.3389/fpubh.2017.00258](https://doi.org/10.3389/fpubh.2017.00258)
 - Smith, M. E., Gevins, A., Brown, H., Karnik, A., & Du, R. (2001). Monitoring task loading with multivariate EEG measures during complex forms of human-computer interaction. *Human Factors, 43*(3), 366-380. [doi:10.1518/001872001775898287](https://doi.org/10.1518/001872001775898287)
 - Stern, J. A., Boyer, D., & Schroeder, D. (1994). Blink rate: a possible measure of fatigue. *Human Factors, 36*(2), 285-297. [doi:10.1177/001872089403600209](https://doi.org/10.1177/001872089403600209)
+- Veltman, J. A., & Gaillard, A. W. K. (1996). Physiological indices of workload in a simulated flight task. *Biological Psychology, 42*(3), 323-342. [doi:10.1016/0301-0511(95)05165-1](https://doi.org/10.1016/0301-0511(95)05165-1)
 - Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology (1996). Heart rate variability: standards of measurement, physiological interpretation, and clinical use. *Circulation, 93*(5), 1043-1065. [doi:10.1161/01.CIR.93.5.1043](https://doi.org/10.1161/01.CIR.93.5.1043)
 - Wierwille, W. W., Ellsworth, L. A., et al. (1994). *Research on vehicle-based driver status/performance monitoring: development, validation, and refinement of algorithms for detection of driver drowsiness* (DOT HS 808 247). NHTSA.

@@ -38,7 +38,7 @@ graphs:
       module: timeflux.nodes.zmq
       class: Sub
       params:
-        topics: [facial_blendshapes, facial_metrics, facial_emotions, bitalino_offsets, offsets, model, hr_data, hrv_data, temperature_raw, eda_raw, motion, audio, eeg_raw, ppg_raw, eeg_filtered, ppg_filtered, eeg_bandpower, eeg_bandpower_mean, eeg_bandpower_mean_fullband, multimodal_attention, multimodal_stress, multimodal_cognitive_load, multimodal_arousal, events, ppg_attention_metric, ppg_arousal_metric, ppg_stress_metric, ppg_cognitive_load_metric, eeg_attention_metric, eeg_arousal_metric, eeg_stress_metric, eeg_cognitiveload_metric, eeg_motor_mu_theta, eeg_motor_low_beta_alpha, eeg_motor_gamma_alpha, vep]
+        topics: [facial_blendshapes, facial_metrics, facial_emotions, bitalino_offsets, offsets, model, hr_data, hrv_data, temperature_raw, eda_raw, motion, audio, eeg_raw, ppg_raw, eeg_filtered, ppg_filtered, eeg_bandpower, eeg_bandpower_mean, eeg_bandpower_mean_fullband, multimodal_attention, multimodal_stress, multimodal_cognitive_load, multimodal_arousal, events, ppg_attention_metric, ppg_arousal_metric, ppg_stress_metric, ppg_cognitive_load_metric, eeg_attention_metric, eeg_arousal_metric, eeg_stress_metric, eeg_cognitiveload_metric, eeg_motor_mu_theta, eeg_motor_low_beta_alpha, eeg_motor_gamma_alpha, vep, eeg_blinks, eeg_artifacts]
     # Gate note for each data type
     - id: gate_events
       module: timeflux.nodes.gate
@@ -132,6 +132,21 @@ graphs:
         event_closes: stop
         event_label: label
     - id: gate_eeg_arousal
+      module: timeflux.nodes.gate
+      class: Gate
+      params:
+        event_opens: start
+        event_closes: stop
+        event_label: label
+    # Blink rate and the windows the artifact gate rejected (doc/artifacts.mdx): recorded, shown by no page yet
+    - id: gate_eeg_blinks
+      module: timeflux.nodes.gate
+      class: Gate
+      params:
+        event_opens: start
+        event_closes: stop
+        event_label: label
+    - id: gate_eeg_artifacts
       module: timeflux.nodes.gate
       class: Gate
       params:
@@ -391,6 +406,10 @@ graphs:
         target: gate_eeg_cognitive_load
       - source: subscribe:eeg_arousal_metric
         target: gate_eeg_arousal
+      - source: subscribe:eeg_blinks
+        target: gate_eeg_blinks
+      - source: subscribe:eeg_artifacts
+        target: gate_eeg_artifacts
       - source: subscribe:eeg_bandpower
         target: gate_eeg_bandpower
       - source: subscribe:audio
@@ -434,6 +453,10 @@ graphs:
         target: save:eeg_cognitive_load
       - source: gate_eeg_arousal
         target: save:eeg_arousal
+      - source: gate_eeg_blinks
+        target: save:eeg_blinks
+      - source: gate_eeg_artifacts
+        target: save:eeg_artifacts
       - source: gate_eeg_bandpower
         target: save:eeg_bandpower
       - source: gate_audio
@@ -476,6 +499,10 @@ graphs:
         target: gate_eeg_cognitive_load:events
       - source: ui:events
         target: gate_eeg_arousal:events
+      - source: ui:events
+        target: gate_eeg_blinks:events
+      - source: ui:events
+        target: gate_eeg_artifacts:events
       - source: ui:events
         target: gate_eeg_bandpower:events
       - source: ui:events
