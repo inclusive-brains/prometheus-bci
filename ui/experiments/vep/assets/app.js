@@ -1,5 +1,8 @@
 "use strict";
 
+// In its own scope: timeflux.js already defines globals such as sleep().
+(() => {
+
 // The 63-bit m-sequence of estimators/vep.py (m_sequence()). tests/test_vep_config.py checks they match.
 const CODE = [1,1,1,1,1,1,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,1,0,1,0,0,1,1,1,1,0,1,0,0,0,1,1,1,0,0,1,0,0,1,0,1,1,0,1,1,1,0,1,1,0,0,1,1,0,1,0,1,0];
 
@@ -24,8 +27,10 @@ io.on('vep', data => {
 
 function expect(label, timeout) {
     return new Promise(resolve => {
-        waiting = { label, resolve };
-        setTimeout(() => { if (waiting && waiting.label === label) { waiting = null; resolve(null); } }, timeout);
+        const mine = { label, resolve };
+        waiting = mine;
+        // Only this wait's own timeout may cancel it: an earlier trial's timeout must not clear a later wait
+        setTimeout(() => { if (waiting === mine) waiting = null; resolve(null); }, timeout);
     });
 }
 
@@ -144,7 +149,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         refresh = await measureRefresh();
         const bitRate = settings.cvep.bit_rate;
         const fits = Math.abs(refresh / bitRate - Math.round(refresh / bitRate)) < 0.03;
-        $('screen').textContent = `Screen: ${refresh.toFixed(1)} Hz.` + (fits ? '' : ` c-VEP expects a multiple of ${bitRate} Hz: its bits will not line up with the frames.`);
+        const fastest = Math.max(...Object.values(settings.ssvep.targets));
+        const slow = fastest > 0.4 * refresh;
+        $('screen').textContent = `Screen: ${refresh.toFixed(1)} Hz.`
+            + (slow ? ` Too slow for SSVEP at ${fastest} Hz (it needs ${Math.ceil(fastest / 0.4)} Hz): check that the window is in front and that no energy saver limits the frame rate.` : '')
+            + (fits ? '' : ` c-VEP expects a multiple of ${bitRate} Hz: its bits will not line up with the frames.`);
         $('start').disabled = false;
     });
     $('start').addEventListener('click', () => {
@@ -155,3 +164,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     $('again').addEventListener('click', () => { $('results').hidden = true; $('setup').hidden = false; });
 });
+
+})();

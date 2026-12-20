@@ -37,7 +37,9 @@ c-VEP depends on timing: a bit lasts 16.7 ms. The page marks the first frame of 
 
 The decoders are tested on simulated responses in EEG-like noise: SSVEP without calibration, c-VEP after calibration, with one frame of jitter, from a stream cut by trial events. The application was run with the decoders loaded and trial events sent as the page sends them.
 
-Not checked: real EEG, and the timing of a real browser on a real screen. A browser gives no guarantee on when a frame reaches the screen; before relying on c-VEP, measure it with a photodiode on the screen recorded with the EEG. Expect to adjust the trial length and, for SSVEP, the frequencies to the person.
+The page was also run in Chrome against the running application, with the simulated EEG: warning, screen measurement, SSVEP trials with the decoder's answers, c-VEP calibration, training and test, results. That run found the tab limited to 30 frames a second, which the page now reports as too slow for the fastest SSVEP target.
+
+Not checked: real EEG, and the timing of the frames on a real screen. A browser gives no guarantee on when a frame reaches the screen; before relying on c-VEP, measure it with a photodiode on the screen recorded with the EEG. Expect to adjust the trial length and, for SSVEP, the frequencies to the person.
 
 ### Settings
 

@@ -66,3 +66,11 @@ def test_page_warns_about_flicker_before_anything_flickers():
     assert "photosensitive epilepsy" in html
     assert html.index('id="warning"') < html.index('id="stage"')
     assert 'id="setup" class="experiment-screen" hidden' in html and 'id="stage" hidden' in html
+
+
+def test_page_script_keeps_out_of_timeflux_globals():
+    # timeflux.js defines sleep(), key(), merge()... at top level: a second declaration stops the script
+    js = (ROOT / "ui/experiments/vep/assets/app.js").read_text()
+    body = js.split('"use strict";', 1)[1].strip()
+    assert body.startswith("//") and "(() => {" in body.split("\n", 3)[1] + body.split("\n", 3)[2]
+    assert body.endswith("})();")
