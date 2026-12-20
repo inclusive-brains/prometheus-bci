@@ -1,0 +1,43 @@
+# Changelog
+
+## 0.2.0
+
+The first release since the open-source one (0.1.0, July 2025).
+
+### New
+
+- **Paradigms**: SSVEP (filter bank CCA, no calibration) and c-VEP (shifted m-sequence, calibrated), with their stimulation page. Off by default (`VEP_ENABLE`); flickering targets, see the photosensitivity warning.
+- **Headsets**: Muse S Athena, Neurosity Notion 1 and 2 and Crown, g.tec Unicorn, BrainBit, OpenBCI Galea, PiEEG through BrainFlow; any EEG stream on LSL (`EEG_DEVICE=lsl`); Polar H10 chest strap for heartbeats.
+- **Metrics from the literature**: EEG engagement, workload, fatigue, theta/beta, frontal alpha asymmetry, posterior alpha and its peak frequency; one-minute HRV (RMSSD, SDNN, pNN50, Baevsky's stress index); PERCLOS and blink rate from the camera. Each with its formula, reference and limits in the documentation.
+- **Resting baseline**: once recorded, metrics are expressed against the person's own rest.
+- **braindecode bridge**: any braindecode model as a step of the classification pipeline (optional).
+- **Documentation**: a Mintlify site in `doc/`.
+- **Python 3.12** supported and the default; tests run on 3.10 and 3.12 in CI.
+- `LICENSE`, `CITATION.cff`, `AGENTS.md`, ethical use and citation rules.
+
+### Fixed
+
+- The application did not start with the committed `.env` (a comment glued to the log file path).
+- HRV was computed from overlapping windows counted several times, with negative intervals; arousal normalized heart period with heart rate bounds.
+- Multimodal metrics ignored their weights: each source counted by its rate, so the camera made about 83% of every value.
+- EEG ratio metrics used 4 Hz spectral bins; at 250 Hz the alpha band integrated to zero. EEG arousal was inverted.
+- A headset without the sites of one metric stopped every EEG metric.
+- The three camera nodes each opened the webcam; the quit key raised a `NameError`.
+- Emotiv graphs could not load with current pylsl; the motor imagery graph could not load with scikit-learn 1.8 and later.
+- EPOCH X and EPOCH+ wrote headset ids that named no graph.
+- TRIBE export attributed cortical regions from vertex index ranges, which do not follow anatomy.
+
+### Security
+
+- The setup server listened on every interface, accepted requests from any origin and wrote unchecked values to `.env`. It now listens on the loopback interface, checks the origin and validates every value.
+- Docker published the interfaces on every host interface; they are published on the loopback only.
+
+### Changed
+
+- `timeflux_bitalino` is optional (`requirements-bitalino.txt`).
+- NumPy is kept below 2: `timeflux_dsp` 0.3.4 fails with NumPy 2.
+- `next-developpements.md` is now `ROADMAP.md`.
+
+### Known limits
+
+Everything added in this release was validated on simulated signals and with the simulated sensors. No new headset, the Polar H10, the new metrics, SSVEP or c-VEP has been run on real hardware yet. The Docker images are still on Python 3.10.

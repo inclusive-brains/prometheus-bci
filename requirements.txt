@@ -1,3 +1,5 @@
+# timeflux_dsp 0.3.4 uses names removed in NumPy 2 (np.Inf, np.NaN): its peak detection fails at startup
+numpy<2
 timeflux>=0.15.0
 timeflux_ui>=0.5.2
 timeflux_dsp>=0.3.3

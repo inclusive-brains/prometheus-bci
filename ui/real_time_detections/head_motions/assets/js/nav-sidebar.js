@@ -54,6 +54,7 @@ class NavSidebar extends HTMLElement {
                     <span class="nav-section-label">Experiments</span>
                     ${this._link('/n_back', 'N-back Task', active, `<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>`)}
                     ${this._link('/stroop', 'Stroop Task', active, `<circle cx="12" cy="12" r="10"/><path d="M15 9l-6 6"/><path d="M9 9l6 6"/>`)}
+                    ${this._link('/vep', 'SSVEP & c-VEP', active, `<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>`)}
                 </div>
 
                 <div class="nav-section">

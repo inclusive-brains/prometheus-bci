@@ -69,6 +69,14 @@ const SCHEMA = [
         ],
     },
     {
+        section: 'Visual BCI',
+        icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>`,
+        fields: [
+            { key: 'VEP_ENABLE', label: 'SSVEP & c-VEP', type: 'bool', default: 'false',
+              description: 'Load the SSVEP and c-VEP decoders (flickering targets: see the photosensitivity warning)' },
+        ],
+    },
+    {
         section: 'OSC Output',
         icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>`,
         fields: [

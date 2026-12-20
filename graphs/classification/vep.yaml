@@ -1,0 +1,52 @@
+graphs:
+
+  # SSVEP and c-VEP (VEP_ENABLE=true). The stimulation page ui/experiments/vep
+  # sends one event per trial; each decoder answers on the vep topic.
+  # The targets below are also in app.yaml (settings of the vep page):
+  # tests/test_vep_config.py holds the two together.
+  - id: VEP
+    nodes:
+      - id: sub
+        module: timeflux.nodes.zmq
+        class: Sub
+        params:
+          topics: [eeg_filtered, events]
+      - id: ssvep
+        module: nodes.classification.vep
+        class: VEPDecoder
+        params:
+          paradigm: ssvep
+          targets: {up: 9.0, right: 10.5, down: 12.5, left: 14.5}   # Hz
+          length: 2.0
+      - id: cvep
+        module: nodes.classification.vep
+        class: VEPDecoder
+        params:
+          paradigm: cvep
+          targets: {up: 0, right: 15, down: 30, left: 45}   # lag in bits of the 63-bit code
+          bit_rate: 60
+          length: 2.1   # two code cycles
+      - id: pub_ssvep
+        module: timeflux.nodes.zmq
+        class: Pub
+        params:
+          topic: vep
+      - id: pub_cvep
+        module: timeflux.nodes.zmq
+        class: Pub
+        params:
+          topic: vep
+    edges:
+      - source: sub:eeg_filtered
+        target: ssvep
+      - source: sub:events
+        target: ssvep:events
+      - source: ssvep
+        target: pub_ssvep
+      - source: sub:eeg_filtered
+        target: cvep
+      - source: sub:events
+        target: cvep:events
+      - source: cvep
+        target: pub_cvep
+    rate: 20

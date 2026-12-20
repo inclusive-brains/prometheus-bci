@@ -1,0 +1,51 @@
+---
+title: "Paradigms"
+description: "The ways to send a command: motor imagery, blinks, facial expressions, SSVEP and c-VEP"
+---
+
+| Paradigm | The person... | Calibration | Decoder |
+|---|---|---|---|
+| Motor imagery | imagines a movement of the left or right hand | 100 to 120 trials per class | covariances, tangent space, logistic regression (or a [braindecode model](/models)) |
+| Blinks | blinks once, twice or three times | 10 to 15 blinks | SVM on frontal channels |
+| Facial expressions | moves a part of the face | none | MediaPipe blendshapes from the camera |
+| SSVEP | looks at a target flickering at its own frequency | none | filter bank canonical correlation analysis |
+| c-VEP | looks at a target flickering with a shifted binary code | about a minute | template matching with a CCA spatial filter |
+
+## SSVEP and c-VEP
+
+<Warning>
+  These paradigms use flickering lights, which can trigger seizures in people with photosensitive epilepsy. Nobody with epilepsy or a history of seizures should use them or watch the screen. The page asks for confirmation before anything flickers.
+</Warning>
+
+Both are visual: the person selects one of four targets by looking at it. They need electrodes over the back of the head (parietal and occipital sites, at least O1, O2 and Pz); frontal headbands cannot record them. They are off by default: set `VEP_ENABLE=true` (settings page) and open the **SSVEP & c-VEP** page.
+
+### SSVEP
+
+Each target's brightness follows a sinusoid at its own frequency (9, 10.5, 12.5 and 14.5 Hz, chosen to share no harmonic). The brightness is computed from the time of each frame, so any frequency can be shown on a 60 Hz screen and a dropped frame shifts nothing.
+
+The decoder needs no calibration. For each 2 s trial, after 0.14 s of visual latency, it computes the canonical correlation between the EEG and sine and cosine references at each target frequency and its harmonics (Lin et al., 2007), over five sub-bands starting at 6, 14, 22, 30 and 38 Hz, whose squared correlations are added with decreasing weights (FBCCA, Chen et al., 2015).
+
+### c-VEP
+
+Every target flickers black and white with the same 63-bit m-sequence, one bit per frame at 60 Hz, each target starting 15 bits later than the previous one. A cycle lasts 1.05 s and a trial shows two.
+
+A calibration (the page's Calibration phase, a few trials per target) gives one template of the brain's response to the code, and a spatial filter from canonical correlation between single trials and their average. A trial is then attributed to the target whose shifted template it correlates with best (Bin et al., 2011). Trials from any target serve the single template.
+
+c-VEP depends on timing: a bit lasts 16.7 ms. The page marks the first frame of each trial and the decoder tolerates about one frame of jitter between trials; a constant delay is absorbed by the calibration. The screen must refresh at a multiple of 60 Hz (the page measures it and says so).
+
+### What was checked, and what was not
+
+The decoders are tested on simulated responses in EEG-like noise: SSVEP without calibration, c-VEP after calibration, with one frame of jitter, from a stream cut by trial events. The application was run with the decoders loaded and trial events sent as the page sends them.
+
+Not checked: real EEG, and the timing of a real browser on a real screen. A browser gives no guarantee on when a frame reaches the screen; before relying on c-VEP, measure it with a photodiode on the screen recorded with the EEG. Expect to adjust the trial length and, for SSVEP, the frequencies to the person.
+
+### Settings
+
+`graphs/classification/vep.yaml` (decoders) and the `vep` settings in `app.yaml` (page) hold the targets; a test keeps them equal. `estimators/vep.py` also gives `itr()`, the information transfer rate in bits per minute (Wolpaw et al., 2002), which the page reports with the accuracy.
+
+## References
+
+- Bin, G., Gao, X., Wang, Y., Li, Y., Hong, B., & Gao, S. (2011). A high-speed BCI based on code modulation VEP. *Journal of Neural Engineering, 8*, 025015.
+- Chen, X., Wang, Y., Gao, S., Jung, T.-P., & Gao, X. (2015). Filter bank canonical correlation analysis for implementing a high-speed SSVEP-based brain-computer interface. *Journal of Neural Engineering, 12*, 046008.
+- Lin, Z., Zhang, C., Wu, W., & Gao, X. (2007). Frequency recognition based on canonical correlation analysis for SSVEP-based BCIs. *IEEE Transactions on Biomedical Engineering, 54*(6), 1172-1176.
+- Wolpaw, J. R., Birbaumer, N., McFarland, D. J., Pfurtscheller, G., & Vaughan, T. M. (2002). Brain-computer interfaces for communication and control. *Clinical Neurophysiology, 113*, 767-791.

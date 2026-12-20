@@ -20,6 +20,9 @@ import:
   {% if OSC_ENABLE == "true" %}
   - graphs/output/osc.yaml
   {% endif %}
+  {% if VEP_ENABLE == "true" %}
+  - graphs/classification/vep.yaml
+  {% endif %}
 
 graphs:
 
@@ -35,7 +38,7 @@ graphs:
       module: timeflux.nodes.zmq
       class: Sub
       params:
-        topics: [facial_blendshapes, facial_metrics, facial_emotions, bitalino_offsets, offsets, model, hr_data, hrv_data, temperature_raw, eda_raw, motion, audio, eeg_raw, ppg_raw, eeg_filtered, ppg_filtered, eeg_bandpower, eeg_bandpower_mean, eeg_bandpower_mean_fullband, multimodal_attention, multimodal_stress, multimodal_cognitive_load, multimodal_arousal, events, ppg_attention_metric, ppg_arousal_metric, ppg_stress_metric, ppg_cognitive_load_metric, eeg_attention_metric, eeg_arousal_metric, eeg_stress_metric, eeg_cognitiveload_metric, eeg_motor_mu_theta, eeg_motor_low_beta_alpha, eeg_motor_gamma_alpha]
+        topics: [facial_blendshapes, facial_metrics, facial_emotions, bitalino_offsets, offsets, model, hr_data, hrv_data, temperature_raw, eda_raw, motion, audio, eeg_raw, ppg_raw, eeg_filtered, ppg_filtered, eeg_bandpower, eeg_bandpower_mean, eeg_bandpower_mean_fullband, multimodal_attention, multimodal_stress, multimodal_cognitive_load, multimodal_arousal, events, ppg_attention_metric, ppg_arousal_metric, ppg_stress_metric, ppg_cognitive_load_metric, eeg_attention_metric, eeg_arousal_metric, eeg_stress_metric, eeg_cognitiveload_metric, eeg_motor_mu_theta, eeg_motor_low_beta_alpha, eeg_motor_gamma_alpha, vep]
     # Gate note for each data type
     - id: gate_events
       module: timeflux.nodes.gate
@@ -197,6 +200,7 @@ graphs:
           multimodal: ./ui/real_time_detections/multimodal
           n_back: ./ui/experiments/nback
           stroop: ./ui/experiments/stroop
+          vep: ./ui/experiments/vep
           mind_control_training: ./ui/mind_control/motor
           obi1: ./ui/mind_control/obi1
           prometheus: ./ui/mind_control/prometheus
@@ -205,6 +209,16 @@ graphs:
           settings: ./ui/settings
           robotic_arm: ./ui/robotic_arm
         settings:
+          # Same targets as graphs/classification/vep.yaml
+          vep:
+            enabled: {{ VEP_ENABLE | default('false', true) }}
+            ssvep:
+              targets: {up: 9.0, right: 10.5, down: 12.5, left: 14.5}
+              duration: 2.2
+            cvep:
+              targets: {up: 0, right: 15, down: 30, left: 45}
+              bit_rate: 60
+              cycles: 2
           mind_control_training:
             training:
               baseline:
@@ -281,6 +295,8 @@ graphs:
         target: ui:model
       - source: subscribe:events
         target: ui:events
+      - source: subscribe:vep
+        target: ui:vep
       - source: subscribe:multimodal_stress
         target: ui:multimodal_stress
       - source: subscribe:multimodal_attention

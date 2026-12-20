@@ -250,6 +250,7 @@ make config
 
 | Setting             | Description                                                                                           | Default        |
 |---------------------|-------------------------------------------------------------------------------------------------------|---------------|
+| VEP_ENABLE          | Load the SSVEP and c-VEP decoders (flickering targets: see the photosensitivity warning)             | false         |
 | OSC_ENABLE          | Stream data via Open Sound Control protocol                                                           | false         |
 | OSC_IP              | Target OSC server IP                                                                                  | 127.0.0.1     |
 | OSC_PORT            | Target OSC server port                                                                                | 5005          |
@@ -310,6 +311,7 @@ Prometheus BCI provides several real-time web interfaces, accessible at `http://
 | **Robotic Arm** | 3D visualization and robotic arm control interface |
 | **N-back Task** | Cognitive experiment for working memory assessment |
 | **Stroop Task** | Cognitive experiment for attention and inhibition |
+| **SSVEP & c-VEP** | Select a target by looking at it (flickering targets, off by default: `VEP_ENABLE`) |
 | **Data Monitoring** | Raw data stream inspection |
 | **Settings** | Headset and `.env` configuration |
 
