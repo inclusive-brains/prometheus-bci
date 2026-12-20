@@ -30,7 +30,6 @@ The first release since the open-source one (0.1.0, July 2025).
 - EPOCH X and EPOCH+ wrote headset ids that named no graph.
 - The simulated EEG and every BrainFlow headset stamped their samples with a time zone, which the UI's events do not have: the application stopped at the first motor imagery calibration trial.
 - TRIBE export attributed cortical regions from vertex index ranges, which do not follow anatomy.
-
 - Motor imagery trained on the first 0.9 s after the cue, on every channel: it mostly decoded the reaction to the cue. It now reads the sensorimotor rhythms: central sites, 8-30 Hz, from 0.5 s after the cue.
 - The EEG indices built on frontal theta (workload, fatigue, theta/beta, the cognitive load ratio) followed the person's blink rate.
 - The SSVEP decoder had a reference at 50 Hz (the fourth harmonic of 12.5 Hz): near a power line that target won every trial.
@@ -51,4 +50,9 @@ The first release since the open-source one (0.1.0, July 2025).
 
 ### Known limits
 
-Everything added in this release was validated on simulated signals and with the simulated sensors. No new headset, the Polar H10, the new metrics, SSVEP or c-VEP has been run on real hardware yet. The Docker images are still on Python 3.10.
+Everything added in this release was validated on simulated signals, with the simulated sensors and, for motor imagery and artifacts, on one public recording (PhysioNet EEG Motor Movement/Imagery, 64 channels). No new headset, the Polar H10, the new metrics, SSVEP or c-VEP has been run on real hardware yet, and no Prometheus session was used.
+
+- Motor imagery decodes another signal than in 0.1.0 (central sites, 8-30 Hz, 2 s windows): a model or a habit from before does not carry over, and the accumulator's settings were not tuned again for the longer windows.
+- EEG metric values shift slightly (1 Hz spectral bins, blinks left out): record the resting baseline again.
+- Blink rate from the EEG and the artifact gate's rejections are published and recorded, but no page shows them.
+- The Docker images are still on Python 3.10 and were not built again with the locked dependencies.
