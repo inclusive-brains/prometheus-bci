@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSVEP & c-VEP — Prometheus BCI</title>
+    <link rel="stylesheet" href="assets/css/shared.css">
+    <link rel="stylesheet" href="assets/prometheus.css">
+    <script src="assets/js/nav-sidebar.js"></script>
+    <script src="assets/js/app-footer.js"></script>
+    <script defer src="/common/assets/js/timeflux.js"></script>
+    <script defer src="assets/app.js"></script>
+</head>
+<body>
+
+<div class="app-layout">
+    <nav-sidebar active="/vep"></nav-sidebar>
+
+    <main class="main-content">
+        <header class="page-header">
+            <div>
+                <h1 class="page-title">SSVEP & c-VEP</h1>
+                <p class="page-description">Select a target by looking at it: steady-state and code-modulated visual evoked potentials</p>
+            </div>
+            <div class="header-badge">
+                <span class="badge-dot"></span>
+                <span class="badge-label">Experimental</span>
+            </div>
+        </header>
+
+        <div class="experiment-area">
+
+            <div id="warning" class="experiment-screen">
+                <h2 class="warning-title">Flickering lights</h2>
+                <p>This page shows targets that flicker between 9 and 60 times a second. Flicker can trigger seizures in people with photosensitive epilepsy.</p>
+                <p><b>Do not continue</b> if you, or anyone who can see this screen, has epilepsy or has ever had a seizure. Stop at once if you feel unwell.</p>
+                <button id="accept" class="vep-button">I understand, continue</button>
+            </div>
+
+            <div id="setup" class="experiment-screen" hidden>
+                <p id="disabled" class="vep-note" hidden>The decoders are not loaded: set <code>VEP_ENABLE=true</code> in the settings and restart Timeflux. The stimulation can still be tried.</p>
+                <div class="vep-choices">
+                    <label><input type="radio" name="paradigm" value="ssvep" checked> <b>SSVEP</b>: each target flickers at its own frequency. No calibration.</label>
+                    <label><input type="radio" name="paradigm" value="cvep"> <b>c-VEP</b>: every target flickers with the same code, shifted in time. Calibrate first.</label>
+                </div>
+                <div class="vep-choices">
+                    <label><input type="radio" name="phase" value="test" checked> Test: look at the target that lights up, the decoder answers</label>
+                    <label><input type="radio" name="phase" value="calibration"> Calibration (c-VEP)</label>
+                </div>
+                <p>Trials per target: <input id="trials" type="number" min="1" max="50" value="5" class="vep-number"></p>
+                <p id="screen" class="vep-note">Measuring the screen...</p>
+                <button id="start" class="vep-button" disabled>Start</button>
+            </div>
+
+            <div id="stage" hidden>
+                <div class="vep-target" data-target="up"><span>▲</span></div>
+                <div class="vep-target" data-target="right"><span>▶</span></div>
+                <div class="vep-target" data-target="down"><span>▼</span></div>
+                <div class="vep-target" data-target="left"><span>◀</span></div>
+                <div id="status" class="vep-status"></div>
+            </div>
+
+            <div id="results" class="experiment-screen" hidden>
+                <h2>Results</h2>
+                <table class="vep-table"><tbody id="summary"></tbody></table>
+                <button id="again" class="vep-button">Back</button>
+            </div>
+
+        </div>
+    </main>
+</div>
+
+</body>
+</html>

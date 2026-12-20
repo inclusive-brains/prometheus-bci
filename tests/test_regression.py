@@ -128,7 +128,7 @@ class TestSchemaRegression:
         """Schema must contain these sections."""
         section_names = [s["section"] for s in SCHEMA]
         expected = ["Devices", "Training — Baseline", "Training — Motor Imagery",
-                     "Training — Blink Detection", "OSC Output", "Paths & Models"]
+                     "Training — Blink Detection", "Visual BCI", "OSC Output", "Paths & Models"]
         assert section_names == expected
 
     def test_expected_headset_ids(self):

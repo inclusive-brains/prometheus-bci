@@ -23,5 +23,5 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       # Timeflux and NeuroKit2 are mocked in tests/conftest.py: the suite needs no hardware.
-      - run: pip install pytest numpy pandas scipy scikit-learn mne pyyaml
+      - run: pip install pytest numpy pandas scipy scikit-learn mne pyyaml matplotlib pyriemann tables
       - run: python -m pytest tests -q

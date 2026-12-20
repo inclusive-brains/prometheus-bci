@@ -6,3 +6,4 @@ logs/
 __pycache__/
 .pytest_cache
 ib_labs-main
+lab_reports/

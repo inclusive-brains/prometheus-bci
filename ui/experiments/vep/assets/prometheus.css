@@ -1,0 +1,26 @@
+/* SSVEP & c-VEP: page-specific styles */
+
+.experiment-area { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 32px; }
+.experiment-screen { max-width: 640px; text-align: center; }
+.experiment-screen p { font-size: 1.1em; color: var(--text-primary); line-height: 1.6; margin-bottom: 16px; }
+.warning-title { color: #f59e0b; margin-bottom: 16px; }
+.vep-note { color: var(--text-secondary, #9ca3af); font-size: 0.95em !important; }
+.vep-choices { display: flex; flex-direction: column; gap: 10px; text-align: left; margin: 0 auto 22px; max-width: 520px; color: var(--text-primary); }
+.vep-number { width: 64px; padding: 4px 8px; border-radius: 6px; border: 1px solid #4b5563; background: transparent; color: inherit; }
+.vep-button { padding: 10px 22px; border-radius: 10px; border: 1px solid #7c3aed; background: #7c3aed; color: #fff; font-size: 1em; cursor: pointer; }
+.vep-button:disabled { opacity: 0.4; cursor: default; }
+.vep-table { margin: 0 auto 24px; border-collapse: collapse; color: var(--text-primary); }
+.vep-table td { padding: 6px 14px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+
+/* The stage is black: the targets are the only light on it */
+#stage { position: absolute; inset: 0; background: #000; }
+.vep-target { position: absolute; width: 22vmin; height: 22vmin; background: #000; display: flex; align-items: center; justify-content: center; border: 6px solid transparent; box-sizing: border-box; }
+.vep-target span { color: #666; font-size: 5vmin; mix-blend-mode: difference; }
+.vep-target[data-target="up"] { top: 4%; left: 50%; transform: translateX(-50%); }
+.vep-target[data-target="down"] { bottom: 4%; left: 50%; transform: translateX(-50%); }
+.vep-target[data-target="left"] { left: 4%; top: 50%; transform: translateY(-50%); }
+.vep-target[data-target="right"] { right: 4%; top: 50%; transform: translateY(-50%); }
+.vep-target.cue { border-color: #facc15; }
+.vep-target.hit { border-color: #22c55e; }
+.vep-target.miss { border-color: #ef4444; }
+.vep-status { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #9ca3af; font-family: var(--font-sans, sans-serif); text-align: center; }

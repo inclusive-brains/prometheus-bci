@@ -1,0 +1,9 @@
+# The lab with Meta's Universal Brain Model (python -m lab --foundation tiny).
+# An environment of its own: universal-brain needs NumPy 2 and Python 3.12.
+universal-brain>=0.1.1
+mne
+matplotlib>=3.7
+pyriemann>=0.12
+scikit-learn
+pandas
+timeflux

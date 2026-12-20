@@ -101,6 +101,14 @@ SCHEMA = [
         ],
     },
     {
+        "section": "Visual BCI",
+        "icon": "eye",
+        "fields": [
+            {"key": "VEP_ENABLE", "label": "SSVEP & c-VEP", "type": "bool", "default": "false",
+             "description": "Load the SSVEP and c-VEP decoders (flickering targets: see the photosensitivity warning)"},
+        ],
+    },
+    {
         "section": "OSC Output",
         "icon": "radio",
         "fields": [

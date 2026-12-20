@@ -6,7 +6,7 @@ PYTHON_VERSION = 3.12
 APP_CONFIG = app.yaml
 PORT = 8002
 
-.PHONY: help install setup run clean update logs config \
+.PHONY: help install setup run clean update logs config lab \
        docker-build docker-run docker-run-hw docker-stop docker-test docker-logs
 
 help: ## Show this help
@@ -24,7 +24,7 @@ update: ## Update dependencies
 	conda run -n $(ENV_NAME) pip install -U -r requirements.txt
 
 sync-ui: ## Copy shared UI assets to every route
-	@for dir in ui/data_monitoring ui/real_time_detections/brain_metrics ui/real_time_detections/heart_metrics ui/real_time_detections/head_motions ui/real_time_detections/facial_expressions ui/real_time_detections/eeg_quality ui/real_time_detections/multimodal ui/real_time_detections/neurofeedback_art ui/mind_control/motor ui/mind_control/obi1 ui/mind_control/prometheus ui/mind_control/prometheus_2 ui/experiments/nback ui/experiments/stroop ui/robotic_arm; do \
+	@for dir in ui/data_monitoring ui/real_time_detections/brain_metrics ui/real_time_detections/heart_metrics ui/real_time_detections/head_motions ui/real_time_detections/facial_expressions ui/real_time_detections/eeg_quality ui/real_time_detections/multimodal ui/real_time_detections/neurofeedback_art ui/mind_control/motor ui/mind_control/obi1 ui/mind_control/prometheus ui/mind_control/prometheus_2 ui/experiments/nback ui/experiments/stroop ui/experiments/vep ui/robotic_arm ui/settings; do \
 		cp ui/common/assets/css/prometheus.css "$$dir/assets/css/shared.css"; \
 		cp ui/common/assets/js/nav-sidebar.js "$$dir/assets/js/nav-sidebar.js"; \
 	done
@@ -41,6 +41,9 @@ run: config ## Configure, then launch the Timeflux application
 
 clean: ## Remove the conda environment
 	conda env remove -y --name $(ENV_NAME)
+
+lab: ## Offline lab: a report from an EEG recording (make lab FILE=recording.edf)
+	@python3 -m lab $(if $(FILE),$(FILE),--demo) --open
 
 logs: ## Show the latest log file
 	@ls -t logs/*.log 2>/dev/null | head -1 | xargs cat 2>/dev/null || echo "No log found"
