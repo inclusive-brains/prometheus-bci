@@ -15,7 +15,8 @@ Usage:
     python scripts/tribe_export.py --stimulus path/to/video.mp4 --timestamp 10  # specific timepoint (seconds)
 
 Prerequisites:
-    pip install tribev2 mne nibabel
+    git clone https://github.com/facebookresearch/tribev2 && pip install -e tribev2   # not on PyPI
+    pip install mne nibabel
     # LLaMA 3.2 access required (HuggingFace gated model)
     # The first run downloads FreeSurfer's fsaverage subject (MNE), for the parcellation.
 
@@ -116,8 +117,8 @@ def run_tribe_inference(stimulus_path, timestamp_sec=None):
     except ImportError:
         print(
             "ERROR: tribev2 not installed. Install with:\n"
-            "  pip install tribev2\n"
-            "  # or clone https://github.com/facebookresearch/tribev2",
+            "  git clone https://github.com/facebookresearch/tribev2 && pip install -e tribev2\n"
+            "  (it is not on PyPI)",
             file=sys.stderr,
         )
         sys.exit(1)
